@@ -244,6 +244,12 @@ void P5GeneralDriver::updateReportFromGamepad(Gamepad * gamepad) {
 }
 
 bool P5GeneralDriver::process(Gamepad * gamepad) {
+    // USBHostManager already runs on Core0 in this fork. Keep the dongle
+    // state machine on the same core; all report/deferred logic stays intact.
+    if (p5GeneralAuthDriver != nullptr && p5GeneralAuthDriver->available()) {
+        p5GeneralAuthDriver->process();
+    }
+
     if (!p5GeneralAuthData || !p5GeneralAuthData->dongle_ready) {
         return false;
     }
@@ -304,9 +310,7 @@ bool P5GeneralDriver::process(Gamepad * gamepad) {
 }
 
 void P5GeneralDriver::processAux() {
-    if ( p5GeneralAuthDriver != nullptr && p5GeneralAuthDriver->available() ) {
-        p5GeneralAuthDriver->process();
-    }
+    // P5General dongle processing is performed on Core0 in process().
 }
 
 USBListener * P5GeneralDriver::get_usb_auth_listener() {
