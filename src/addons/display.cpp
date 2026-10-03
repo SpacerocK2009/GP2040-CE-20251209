@@ -208,15 +208,15 @@ void DisplayAddon::process() {
         return;
     }
 
+    uint32_t frameInterval = DISPLAY_FRAME_INTERVAL_MS;
     if (!configMode && DriverManager::getInstance().getInputMode() == INPUT_MODE_P5GENERAL) {
 #if P5GENERAL_DISABLE_OLED
         return;
-#else
-        if ((now - prevDrawMillis) < P5GENERAL_OLED_SAFE_INTERVAL_MS) {
-            return;
-        }
+#elif P5GENERAL_OLED_SAFE_MODE
+        frameInterval = P5GENERAL_OLED_SAFE_INTERVAL_MS;
 #endif
-    } else if ((now - prevDrawMillis) < DISPLAY_FRAME_INTERVAL_MS) {
+    }
+    if ((now - prevDrawMillis) < frameInterval) {
         return;
     }
     prevDrawMillis = now;

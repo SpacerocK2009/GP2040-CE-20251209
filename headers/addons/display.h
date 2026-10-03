@@ -62,6 +62,12 @@
 #define P5GENERAL_OLED_SAFE_INTERVAL_MS 250
 #endif
 
+// Default to the normal display interval after moving P5General auth to Core0.
+// Enable only for A/B hardware comparisons against the former 250ms limit.
+#ifndef P5GENERAL_OLED_SAFE_MODE
+#define P5GENERAL_OLED_SAFE_MODE 0
+#endif
+
 #ifndef DISPLAY_FLIP
 #define DISPLAY_FLIP 0
 #endif
