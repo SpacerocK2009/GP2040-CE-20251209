@@ -331,12 +331,51 @@ async function getLedOptions(setLoading) {
 	}
 }
 
+// getLedOptions() turns these into '#rrggbb' strings for the UI; the firmware
+// expects integers. Convert any string colours back (e.g. when the Backup page
+// restores an exported LED section) so they are not stored as 0 (black).
+const LED_COLOR_KEYS = [
+	'pledColor',
+	'gridGradientColorA',
+	'gridGradientColorB',
+	'gridGradientColorC',
+	'gridGradientColorD',
+	'gridButtonPressColor',
+	'gridLeverNormalColor',
+	'gridLeverPressColor',
+	'gridCaseNormalColor',
+	'gridCaseLeverPressColor',
+];
+
 async function setLedOptions(options) {
-	return Http.post(`${baseUrl}/api/setLedOptions`, sanitizeRequest(options))
+	const request = sanitizeRequest(options);
+	LED_COLOR_KEYS.forEach((key) => {
+		if (typeof request[key] === 'string') request[key] = hexToInt(request[key]);
+	});
+	return Http.post(`${baseUrl}/api/setLedOptions`, request)
 		.then((response) => {
 			console.log(response.data);
 			return true;
 		})
+		.catch((err) => {
+			console.error(err);
+			return false;
+		});
+}
+
+async function setLedPhysicalMap(options) {
+	return Http.post(`${baseUrl}/api/setLedPhysicalMap`, options)
+		.then((response) => response.data?.success === true)
+		.catch((err) => {
+			console.error(err);
+			return false;
+		});
+}
+
+// Temporary LED test output (not saved). mode: off | range | ruler | preview
+async function ledTest(command) {
+	return Http.post(`${baseUrl}/api/ledTest`, command)
+		.then((response) => response.data?.success === true)
 		.catch((err) => {
 			console.error(err);
 			return false;
@@ -728,6 +767,8 @@ export default {
 	setGamepadOptions,
 	getLedOptions,
 	setLedOptions,
+	setLedPhysicalMap,
+	ledTest,
 	getCustomTheme,
 	setCustomTheme,
 	getPinMappings,
