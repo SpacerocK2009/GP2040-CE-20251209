@@ -260,6 +260,51 @@ async function getSplashImage() {
 	}
 }
 
+// ---- Boot animations (uploaded to their own flash region) ----
+
+async function getBootAnimations() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getBootAnimations`);
+		return response.data;
+	} catch (error) {
+		console.error(error);
+		return null;
+	}
+}
+
+async function postBootAnimation(endpoint, body) {
+	try {
+		const response = await Http.post(`${baseUrl}/api/${endpoint}`, body);
+		return response.data?.success === true;
+	} catch (error) {
+		console.error(error);
+		return false;
+	}
+}
+
+/**
+ * Uploads a stored-format blob into a slot: begin, 4 KB chunks, commit.
+ * Returns { ok, step } where step names the request that failed.
+ */
+async function uploadBootAnimation({ slot, blob, crc, name, chunkBytes = 4096, toBase64, onProgress }) {
+	if (!(await postBootAnimation('setBootAnimationBegin', { slot }))) return { ok: false, step: 'begin' };
+	for (let offset = 0; offset < blob.length; offset += chunkBytes) {
+		const data = toBase64(blob.subarray(offset, offset + chunkBytes));
+		if (!(await postBootAnimation('setBootAnimationChunk', { slot, offset, data }))) {
+			return { ok: false, step: 'chunk' };
+		}
+		onProgress?.(Math.min(blob.length, offset + chunkBytes) / blob.length);
+	}
+	if (!(await postBootAnimation('setBootAnimationCommit', { slot, length: blob.length, crc32: crc, name }))) {
+		return { ok: false, step: 'commit' };
+	}
+	return { ok: true };
+}
+
+async function clearBootAnimation(slot) {
+	return postBootAnimation('setBootAnimationClear', { slot });
+}
+
 async function setSplashImage({ splashImage }) {
 	return Http.post(`${baseUrl}/api/setSplashImage`, {
 		splashImage: btoa(
@@ -798,6 +843,9 @@ export default {
 	getButtonLayoutDefs,
 	getSplashImage,
 	setSplashImage,
+	getBootAnimations,
+	uploadBootAnimation,
+	clearBootAnimation,
 	getUsedPins,
 	getHeldPins,
 	abortGetHeldPins,

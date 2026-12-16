@@ -8,6 +8,7 @@ export default {
 	'github-label': 'GitHub',
 	'home-label': 'Home',
 	'led-physical-map-label': 'LED Physical Mapping',
+	'boot-animation-label': 'Boot Animation',
 	'led-config-label': 'LED Configuration',
 	'links-label': 'Links',
 	'macro-label': 'Macros Configuration',

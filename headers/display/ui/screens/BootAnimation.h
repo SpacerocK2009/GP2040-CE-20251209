@@ -41,9 +41,13 @@ struct BootAnimation {
 // Generated table; an entry is nullptr when that GIF was not provided.
 extern const BootAnimation* const bootAnimations[BOOT_ANIMATION_COUNT];
 
-// The animation to play at boot for an input mode, or nullptr to show the
-// static splash image instead.
-const BootAnimation* getBootAnimationForInputMode(InputMode mode);
+// Which slot an input mode uses.
+BootAnimationId bootAnimationIdForInputMode(InputMode mode);
+
+// The built-in (compiled) animation for a slot, or nullptr if there is none.
+// At boot an animation uploaded from the web configurator takes precedence;
+// see loadBootAnimationForInputMode() in BootAnimationStore.h.
+const BootAnimation* getBuiltinBootAnimation(BootAnimationId id);
 
 // Applies one packed frame onto the current image (XOR), in place.
 // Returns false if the data is malformed.

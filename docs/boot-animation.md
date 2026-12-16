@@ -12,6 +12,12 @@
 | Switch Pro | `assets/boot-animations/switchpro.gif` |
 | その他のモード | `assets/boot-animations/default.gif`（任意）。無ければ従来の静止画 |
 
+各モードのアニメは次の優先順で選ばれる。
+
+1. Web設定の「構成設定 → 起動アニメーション」で書き込んだアニメ
+2. ファームウェアに組み込んだアニメ（`assets/boot-animations/*.gif` から生成）
+3. 従来の静止画
+
 - Web設定の「ディスプレイ設定 → スプラッシュモード」が有効（静止画）のときだけ表示される。無効なら従来どおり何も出ない。
 - アニメは1回再生して最後のフレームで止まる。表示時間は「スプラッシュ表示時間」の設定値だが、アニメより短い値でも最後まで再生する。
   - この設定値はWeb設定では「秒」と表示されるが、ファームウェアは**ミリ秒**として扱う（本家由来の表記ずれ）。例: 3000 = 3秒。
@@ -25,6 +31,26 @@
 モードとアニメの対応は `src/display/ui/screens/BootAnimation.cpp` の `bootAnimationIdForInputMode()` の1か所だけにある。
 本家で PS5 ネイティブモードが新しい `InputMode` として追加されたら、取り込み時にその `case` を P5General の隣に1行足せば、同じ `ps5.gif` が表示される。
 既存の `INPUT_MODE_PS5` はすでに `ps5.gif` に対応済み。
+
+## Web設定から書き込む
+
+「構成設定 → 起動アニメーション」（`/boot-animation`）で、モードごとにGIFを選んで書き込める。ファームウェアの再ビルドは不要。
+
+- GIFはブラウザ内で128×64の白黒に変換される（ファームウェア組み込み時と同じ変換。128×64のGIFならPythonツールと同じデータになる）。
+- プレビューで見え方を確認しながら、白黒のしきい値・反転・ディザリングを調整できる。
+- 1モードあたり60KB・255フレームまで。超えると書き込みボタンが押せない。
+- 「書き込んだアニメを削除」で、組み込みアニメ（無ければ静止画）に戻る。
+- 反映は次回の起動から。
+
+### 保存場所
+
+Web設定から書き込んだアニメは、設定保存領域（フラッシュ末尾32KB、`0x101F8000`〜）の直前に設けた256KBの専用領域（`0x101B8000`〜）に、モードごと64KBずつ保存する。
+設定のバックアップ・リセットとは独立している（設定をリセットしてもアニメは消えない）。
+
+- 書き込みは4KBずつ、もう片方のコアを一時停止して行う。最後にCRCと全フレームを確認してからヘッダを書くので、途中で失敗・切断してもそのモードは空のまま（組み込みアニメが使われる）。
+- 起動時にもCRCとフレーム構造を確認し、壊れていれば組み込みアニメに戻る。
+- ファームウェアがこの領域まで大きくなった場合は書き込みを拒否する（現在のファームウェアは約1.3MBで、約480KBの余裕がある）。
+- 別のファームウェア（本家など）を書き込むとこの領域は使われないが、消えもしない。
 
 ## GIFの仕様（Codexに渡す内容）
 
@@ -55,7 +81,9 @@
 
 既存のゲーム機やメーカーのロゴをそのまま使う場合は、個人利用の範囲にとどめること。
 
-## 差し替え手順
+## ファームウェアに組み込む手順
+
+Web設定から書き込むなら不要。新しくファームウェアを書き込んだ直後から、そのアニメを出したいときに使う。
 
 1. GIFを `assets/boot-animations/` に置く（同名で上書き）。
 2. 変換する（Pillowが必要: `pip install pillow`）。
@@ -77,6 +105,9 @@
 - `tools/bootanim/gif2bootanim.py` — GIF → ファームウェア用データの変換
 - `src/display/ui/screens/BootAnimationData.cpp` — 生成物（手で編集しない）
 - `src/display/ui/screens/BootAnimation.cpp`, `headers/display/ui/screens/BootAnimation.h` — モード対応とフレーム展開
+- `src/display/ui/screens/BootAnimationStore.cpp`, `headers/display/ui/screens/BootAnimationStore.h` — Web設定から書き込んだアニメのフラッシュ保存
+- `src/webconfig.cpp` — `/api/getBootAnimations`, `/api/setBootAnimationBegin|Chunk|Commit|Clear`
+- `www/src/Pages/BootAnimationPage.jsx`, `www/src/Services/BootAnimation.js` — Web設定の画面、GIFの読み込みと変換
 - `src/display/ui/screens/SplashScreen.cpp` — 再生
 
 データ形式: 各フレームは128×64の1ビット画像（1024バイト、行順、MSBが左端）を前フレームとXORし、PackBitsで圧縮したもの。

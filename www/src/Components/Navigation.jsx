@@ -109,6 +109,13 @@ const Navigation = () => {
 						>
 							{t('Navigation:display-config-label')}
 						</NavDropdown.Item>
+						<NavDropdown.Item
+							as={NavLink}
+							eventKey={eventKey++}
+							to="/boot-animation"
+						>
+							{t('Navigation:boot-animation-label')}
+						</NavDropdown.Item>
 						<NavDropdown.Item as={NavLink} eventKey={eventKey++} to="/add-ons">
 							{t('Navigation:add-ons-label')}
 						</NavDropdown.Item>

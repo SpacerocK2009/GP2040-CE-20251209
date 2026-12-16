@@ -10,9 +10,11 @@ void SplashScreen::init() {
     splashStartTime = getMillis();
     configMode = DriverManager::getInstance().isConfigMode();
 
+    // Uploaded from the web configurator first, then the built-in one.
     animation = nullptr;
-    if (getDisplayOptions().splashMode != static_cast<SplashMode>(SPLASH_MODE_NONE)) {
-        animation = getBootAnimationForInputMode(DriverManager::getInstance().getInputMode());
+    if (getDisplayOptions().splashMode != static_cast<SplashMode>(SPLASH_MODE_NONE) &&
+        loadBootAnimationForInputMode(DriverManager::getInstance().getInputMode(), loadedAnimation)) {
+        animation = loadedAnimation.get();
     }
     if (animation != nullptr && !startAnimation()) {
         animation = nullptr;
@@ -21,6 +23,8 @@ void SplashScreen::init() {
 
 void SplashScreen::shutdown() {
     clearElements();
+    animation = nullptr;
+    loadedAnimation.reset();
 }
 
 bool SplashScreen::startAnimation() {

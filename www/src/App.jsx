@@ -12,6 +12,7 @@ import SettingsPage from './Pages/SettingsPage';
 import DisplayConfigPage from './Pages/DisplayConfig';
 import LEDConfigPage from './Pages/LEDConfigPage';
 import LedPhysicalMapPage from './Pages/LedPhysicalMapPage';
+import BootAnimationPage from './Pages/BootAnimationPage';
 import CustomThemePage from './Pages/CustomThemePage';
 import AddonsConfigPage from './Pages/AddonsConfigPage';
 import BackupPage from './Pages/BackupPage';
@@ -39,6 +40,7 @@ const App = () => {
 						<Route path="/led-physical-map" element={<LedPhysicalMapPage />} />
 						<Route path="/custom-theme" element={<CustomThemePage />} />
 						<Route path="/display-config" element={<DisplayConfigPage />} />
+						<Route path="/boot-animation" element={<BootAnimationPage />} />
 						<Route path="/add-ons" element={<AddonsConfigPage />} />
 						<Route path="/backup" element={<BackupPage />} />
 						<Route path="/playground" element={<PlaygroundPage />} />

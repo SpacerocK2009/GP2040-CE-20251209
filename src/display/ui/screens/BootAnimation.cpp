@@ -1,6 +1,6 @@
 #include "BootAnimation.h"
 
-static BootAnimationId bootAnimationIdForInputMode(InputMode mode) {
+BootAnimationId bootAnimationIdForInputMode(InputMode mode) {
     switch (mode) {
         case INPUT_MODE_XINPUT:
             return BOOT_ANIMATION_XINPUT;
@@ -20,8 +20,11 @@ static BootAnimationId bootAnimationIdForInputMode(InputMode mode) {
     }
 }
 
-const BootAnimation* getBootAnimationForInputMode(InputMode mode) {
-    const BootAnimation* animation = bootAnimations[bootAnimationIdForInputMode(mode)];
+const BootAnimation* getBuiltinBootAnimation(BootAnimationId id) {
+    if ((unsigned)id >= BOOT_ANIMATION_COUNT) {
+        return nullptr;
+    }
+    const BootAnimation* animation = bootAnimations[id];
     if (animation == nullptr || animation->frameCount == 0 || animation->frames == nullptr) {
         return nullptr;
     }

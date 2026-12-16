@@ -35,6 +35,7 @@
 #include "lwip/mem.h"
 #include "addons/input_macro.h"
 #include "addons/neopicoleds.h"
+#include "BootAnimationStore.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -544,6 +545,99 @@ std::string setSplashImage()
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
     return serialize_json(doc);
+}
+
+// ---- Boot animations uploaded from the web configurator ----
+// Upload: bootAnimationBegin -> bootAnimationChunk (4 KB each, in order) ->
+// bootAnimationCommit. The slot stays empty until the commit succeeds.
+
+static bool readBootAnimationSlot(const DynamicJsonDocument& doc, BootAnimationId& id)
+{
+    if (!doc["slot"].is<int>())
+        return false;
+    int slot = doc["slot"];
+    if (slot < 0 || slot >= BOOT_ANIMATION_COUNT)
+        return false;
+    id = static_cast<BootAnimationId>(slot);
+    return true;
+}
+
+static std::string bootAnimationResult(bool success)
+{
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(1));
+    doc["success"] = success;
+    return serialize_json(doc);
+}
+
+std::string getBootAnimations()
+{
+    DynamicJsonDocument doc(2048);
+    doc["available"] = bootAnimationStoreAvailable();
+    doc["maxBytes"] = BOOT_ANIMATION_STORE_MAX_BYTES;
+    doc["chunkBytes"] = BOOT_ANIMATION_STORE_SECTOR_SIZE;
+    doc["maxFrames"] = BOOT_ANIMATION_STORE_MAX_FRAMES;
+    JsonArray slots = doc.createNestedArray("slots");
+    for (int i = 0; i < BOOT_ANIMATION_COUNT; i++)
+    {
+        BootAnimationId id = static_cast<BootAnimationId>(i);
+        JsonObject slot = slots.createNestedObject();
+        StoredBootAnimationInfo info;
+        if (bootAnimationStoreInfo(id, info))
+        {
+            JsonObject stored = slot.createNestedObject("stored");
+            stored["frames"] = info.frameCount;
+            stored["totalMs"] = info.totalMs;
+            stored["bytes"] = info.dataLength;
+            stored["name"] = (const char*)info.name;
+        }
+        const BootAnimation* builtin = getBuiltinBootAnimation(id);
+        if (builtin != nullptr)
+        {
+            JsonObject builtinObject = slot.createNestedObject("builtin");
+            builtinObject["frames"] = builtin->frameCount;
+            builtinObject["totalMs"] = builtin->totalMs;
+        }
+    }
+    return serialize_json(doc);
+}
+
+std::string setBootAnimationBegin()
+{
+    DynamicJsonDocument doc = get_post_data();
+    BootAnimationId id;
+    return bootAnimationResult(readBootAnimationSlot(doc, id) && bootAnimationStoreBegin(id));
+}
+
+std::string setBootAnimationChunk()
+{
+    DynamicJsonDocument doc = get_post_data();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id) || !doc["offset"].is<uint32_t>() || !doc["data"].is<const char*>())
+        return bootAnimationResult(false);
+    std::string decoded;
+    std::string encoded = doc["data"].as<const char*>();
+    if (!Base64::Decode(encoded, decoded) || decoded.empty())
+        return bootAnimationResult(false);
+    uint32_t offset = doc["offset"];
+    return bootAnimationResult(bootAnimationStoreWriteChunk(id, offset,
+        reinterpret_cast<const uint8_t*>(decoded.data()), decoded.size()));
+}
+
+std::string setBootAnimationCommit()
+{
+    DynamicJsonDocument doc = get_post_data();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id) || !doc["length"].is<uint32_t>() || !doc["crc32"].is<uint32_t>())
+        return bootAnimationResult(false);
+    const char* name = doc["name"].is<const char*>() ? doc["name"].as<const char*>() : "";
+    return bootAnimationResult(bootAnimationStoreCommit(id, doc["length"], doc["crc32"], name));
+}
+
+std::string setBootAnimationClear()
+{
+    DynamicJsonDocument doc = get_post_data();
+    BootAnimationId id;
+    return bootAnimationResult(readBootAnimationSlot(doc, id) && bootAnimationStoreClear(id));
 }
 
 std::string setProfileOptions()
@@ -2812,6 +2906,10 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setPS4Options", setPS4Options },
     { "/api/setWiiControls", setWiiControls },
     { "/api/setSplashImage", setSplashImage },
+    { "/api/setBootAnimationBegin", setBootAnimationBegin },
+    { "/api/setBootAnimationChunk", setBootAnimationChunk },
+    { "/api/setBootAnimationCommit", setBootAnimationCommit },
+    { "/api/setBootAnimationClear", setBootAnimationClear },
     { "/api/reboot", reboot },
     { "/api/getDisplayOptions", getDisplayOptions },
     { "/api/getGamepadOptions", getGamepadOptions },
@@ -2826,6 +2924,7 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getMacroAddonOptions", getMacroAddonOptions },
     { "/api/resetSettings", resetSettings },
     { "/api/getSplashImage", getSplashImage },
+    { "/api/getBootAnimations", getBootAnimations },
     { "/api/getFirmwareVersion", getFirmwareVersion },
     { "/api/getMemoryReport", getMemoryReport },
     { "/api/getHeldPins", getHeldPins },

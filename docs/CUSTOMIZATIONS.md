@@ -30,6 +30,7 @@ custom_commit: 4bf608ffd41a5dd808882750eab3b9f34324c99d
 - 目的: 起動時のOLEDスプラッシュを、入力モードに合わせたGIFアニメーションにするため。
 - 変更点: XInput / P5General・PS5（共通） / Switch Pro / その他（任意）の4枠のGIFを、ビルド前に1ビット・XOR差分・PackBits形式へ変換してファームに埋め込み、SplashScreenで再生する。該当GIFが無いモードは従来の静止画。
 - 影響範囲: スプラッシュ有効時の起動画面のみ。OLED周期・転送量は従来どおり。
+- Web設定: 「起動アニメーション」ページでGIFを選び、ブラウザ内で変換・プレビューして書き込める。フラッシュの専用領域（0x101B8000〜、256KB）に保存し、組み込みアニメより優先される。
 - 関連ファイル: assets/boot-animations/*.gif, tools/bootanim/gif2bootanim.py, src/display/ui/screens/BootAnimation*.cpp, headers/display/ui/screens/BootAnimation.h, src/display/ui/screens/SplashScreen.cpp。
 - 注意点: 本家でPS5ネイティブモードが追加されたら、BootAnimation.cppの`bootAnimationIdForInputMode()`にそのcaseを足す。詳細は docs/boot-animation.md。
 
