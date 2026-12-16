@@ -8,6 +8,7 @@ import PinMapping from './PinMapping';
 import PeripheralMapping from './PeripheralMapping';
 import LedConfig from './LedConfig';
 import LedPhysicalMap from './LedPhysicalMap';
+import BootAnimation from './BootAnimation';
 import CustomTheme from './CustomTheme';
 import BackupPage from './BackupPage';
 import DisplayConfig from './DisplayConfig';
@@ -33,6 +34,7 @@ export default {
 	PeripheralMapping,
 	LedConfig,
 	LedPhysicalMap,
+	BootAnimation,
 	CustomTheme,
 	BackupPage,
 	DisplayConfig,

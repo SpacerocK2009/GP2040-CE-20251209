@@ -264,6 +264,9 @@ src/display/ui/screens/PinViewerScreen.cpp
 src/display/ui/screens/RestartScreen.cpp
 src/display/ui/screens/StatsScreen.cpp
 src/display/ui/screens/SplashScreen.cpp
+src/display/ui/screens/BootAnimation.cpp
+src/display/ui/screens/BootAnimationData.cpp
+src/display/ui/screens/BootAnimationStore.cpp
 src/display/ui/screens/DisplaySaverScreen.cpp
 src/display/ui/screens/SystemErrorScreen.cpp
 src/display/GPGFX.cpp
