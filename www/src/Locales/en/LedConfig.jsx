@@ -30,6 +30,16 @@ export default {
 		'case-type-off': 'Off',
 		'case-type-ambient': 'Ambient',
 		'case-type-linked': 'Linked',
+		'brightness-label': 'Case Brightness',
+		'brightness-help-text':
+			'Case brightness is relative to the buttons and lever (1 = same). Button and lever brightness does not change.',
+		'count-mapped-text':
+			'With LED Physical Mapping the case actually lights {{physical}} LEDs. The count here is the number of logical LEDs the effects are calculated for, so it does not need to match.',
+		'count-over-limit':
+			'There are 100 logical LEDs in total. With this index the count can be at most {{max}}; anything above is ignored.',
+		'count-too-few':
+			'The map or the lever direction settings use {{needed}} case LEDs. With a lower count some case LEDs stay dark.',
+		'count-fix-button': 'Set count to {{needed}}',
 	},
 	'pled-pin-label': 'PLED #{{pin}} GPIO Pin',
 	'pled-index-label': 'PLED #{{index}} Index',
@@ -65,8 +75,14 @@ export default {
                 'speed-normal': 'Normal',
                 'speed-fast': 'Fast',
                 'speed-very-fast': 'Very Fast',
+                'case-gradient-label': 'Case LEDs without a direction',
+                'case-gradient-off': 'Case Normal Color',
+                'case-gradient-forward': 'Same gradient as the buttons',
+                'case-gradient-reverse': 'Same gradient as the buttons (reversed flow)',
+                'case-gradient-help':
+                        'Case LEDs without a direction are those not listed under Up/Down/Left/Right below. The gradient uses the same colors A-D and speed as the buttons.',
                 'case-help-text':
-                        'Case LED indices are offsets from the Case RGB index. Leave entries blank to skip LEDs for that direction.',
+                        'Case LED indices are absolute logical LED numbers, not offsets from the Case RGB index. Leave entries blank to skip LEDs for that direction.',
                 'case-up-label': 'Case LEDs for Up',
                 'case-down-label': 'Case LEDs for Down',
                 'case-right-label': 'Case LEDs for Right',

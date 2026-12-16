@@ -846,6 +846,13 @@ std::string setLedOptions()
     readDoc(ledOptions.caseRGBType, doc, "caseRGBType");
     readDoc(ledOptions.caseRGBIndex, doc, "caseRGBIndex");
     readDoc(ledOptions.caseRGBCount, doc, "caseRGBCount");
+    // Older backups / pages do not send this key: keep the current value then.
+    if (doc.containsKey("caseRGBBrightness")) {
+        const int32_t level = doc["caseRGBBrightness"].as<int32_t>();
+        ledOptions.caseRGBBrightness = (level >= CASE_RGB_BRIGHTNESS_FULL && level <= CASE_RGB_BRIGHTNESS_1_12)
+            ? static_cast<CaseRGBBrightness>(level) : CASE_RGB_BRIGHTNESS_FULL;
+        ledOptions.has_caseRGBBrightness = true;
+    }
 
     readDoc(animationOptions.gridGradientColorA, doc, "gridGradientColorA");
     readDoc(animationOptions.gridGradientColorB, doc, "gridGradientColorB");
@@ -860,6 +867,11 @@ std::string setLedOptions()
     readDoc(animationOptions.gridLeverPressColor, doc, "gridLeverPressColor");
     readDoc(animationOptions.gridCaseNormalColor, doc, "gridCaseNormalColor");
     readDoc(animationOptions.gridCaseLeverPressColor, doc, "gridCaseLeverPressColor");
+    if (doc.containsKey("gridCaseGradient")) {
+        const int32_t mode = doc["gridCaseGradient"].as<int32_t>();
+        animationOptions.gridCaseGradient = (mode == 1 || mode == 2) ? mode : 0;
+        animationOptions.has_gridCaseGradient = true;
+    }
 
     const auto readCaseDirection = [&](int32_t *dest, pb_size_t &count, const char *key) {
         if (!doc.containsKey(key)) {
@@ -932,6 +944,10 @@ static void readPhysicalMap(const DynamicJsonDocument& doc, LEDOptions& ledOptio
         }
         ledOptions.physicalMap.size = size;
         ledOptions.has_physicalMap = true;
+    }
+    if (doc.containsKey("caseLedInterval")) {
+        ledOptions.caseLedInterval = (doc["caseLedInterval"].as<int32_t>() == 2) ? 2 : 1;
+        ledOptions.has_caseLedInterval = true;
     }
 }
 
@@ -1036,6 +1052,7 @@ std::string getLedOptions()
     writeDoc(doc, "caseRGBType", ledOptions.caseRGBType);
     writeDoc(doc, "caseRGBIndex", ledOptions.caseRGBIndex);
     writeDoc(doc, "caseRGBCount", ledOptions.caseRGBCount);
+    writeDoc(doc, "caseRGBBrightness", static_cast<int32_t>(ledOptions.caseRGBBrightness));
 
     const AnimationOptions& animationOptions = Storage::getInstance().getAnimationOptions();
     writeDoc(doc, "gridGradientColorA", ((RGB)animationOptions.gridGradientColorA).value(LED_FORMAT_RGB));
@@ -1049,6 +1066,7 @@ std::string getLedOptions()
     writeDoc(doc, "gridLeverPressColor", ((RGB)animationOptions.gridLeverPressColor).value(LED_FORMAT_RGB));
     writeDoc(doc, "gridCaseNormalColor", ((RGB)animationOptions.gridCaseNormalColor).value(LED_FORMAT_RGB));
     writeDoc(doc, "gridCaseLeverPressColor", ((RGB)animationOptions.gridCaseLeverPressColor).value(LED_FORMAT_RGB));
+    writeDoc(doc, "gridCaseGradient", animationOptions.gridCaseGradient);
 
     auto writeArray = [&](const char *key, const int32_t *src, size_t count) {
         JsonArray arr = doc.createNestedArray(key);
@@ -1064,6 +1082,7 @@ std::string getLedOptions()
 
     writeDoc(doc, "physicalMapEnabled", ledOptions.physicalMapEnabled);
     writeDoc(doc, "physicalLedCount", ledOptions.physicalLedCount);
+    writeDoc(doc, "caseLedInterval", ledOptions.caseLedInterval);
     JsonArray physicalMapArray = doc.createNestedArray("physicalMap");
     for (pb_size_t i = 0; i < ledOptions.physicalMap.size; i++) {
         const uint8_t logical = ledOptions.physicalMap.bytes[i];

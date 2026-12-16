@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Col from 'react-bootstrap/Col';
 import Form from 'react-bootstrap/Form';
@@ -21,6 +22,12 @@ import LEDColors from '../Data/LEDColors';
 import { hexToInt } from '../Services/Utilities';
 import WebApi from '../Services/WebApi';
 import { BUTTON_LAYOUTS } from '../Data/Buttons';
+import {
+	CASE_BRIGHTNESS,
+	LOGICAL_LED_MAX,
+	caseUsage,
+	normaliseMap,
+} from '../Services/LedPhysicalMap';
 
 const LED_FORMATS = [
 	{ label: 'GRB', value: 0 },
@@ -41,6 +48,43 @@ const CASE_TYPE = [
         { value: 0, label: 'Ambient' },
         { value: 1, label: 'Linked' },
 ];
+
+// Explains how the (logical) case LED count relates to the physical LED map.
+const CaseCountNotice = ({ values, setFieldValue, t }) => {
+	const index = parseInt(values.caseRGBIndex);
+	const count = parseInt(values.caseRGBCount);
+	if (parseInt(values.caseRGBType) === -1 || !(index >= 0) || Number.isNaN(count)) return null;
+
+	const usage = values.physicalMapEnabled
+		? caseUsage(normaliseMap(values.physicalMap), values)
+		: { physical: 0, needed: 0 };
+	const overLimit = index + count > LOGICAL_LED_MAX;
+	const tooFew = usage.needed > 0 && count < usage.needed;
+	const mismatch = usage.needed > 0 && count !== usage.needed;
+	if (!usage.physical && !overLimit) return null;
+
+	return (
+		<Alert variant={overLimit || tooFew ? 'warning' : 'info'}>
+			{usage.physical > 0 && (
+				<div>{t('LedConfig:case.count-mapped-text', { physical: usage.physical })}</div>
+			)}
+			{overLimit && (
+				<div>{t('LedConfig:case.count-over-limit', { max: LOGICAL_LED_MAX - index })}</div>
+			)}
+			{tooFew && <div>{t('LedConfig:case.count-too-few', { needed: usage.needed })}</div>}
+			{mismatch && (
+				<Button
+					size="sm"
+					variant="outline-secondary"
+					className="mt-2"
+					onClick={() => setFieldValue('caseRGBCount', usage.needed)}
+				>
+					{t('LedConfig:case.count-fix-button', { needed: usage.needed })}
+				</Button>
+			)}
+		</Alert>
+	);
+};
 
 const GRID_GRADIENT_SPEED = [
         { value: 0, label: '1' },
@@ -75,6 +119,7 @@ const defaultValue = {
         caseRGBType: 0,
         caseRGBIndex: -1,
         caseRGBCount: 0,
+        caseRGBBrightness: 0,
         ledButtonMap: {},
         gridGradientColorA: '#0000ff',
         gridGradientColorB: '#ff00ff',
@@ -87,6 +132,7 @@ const defaultValue = {
         gridLeverPressColor: '#00ffff',
         gridCaseNormalColor: '#000000',
         gridCaseLeverPressColor: '#ff8000',
+        gridCaseGradient: 0,
         gridCaseUpIndices: ['', '', '', ''],
         gridCaseDownIndices: ['', '', '', ''],
         gridCaseRightIndices: ['', '', '', ''],
@@ -179,6 +225,12 @@ const schema = yup.object().shape({
                 .max(100)
                 .label('Case RGB Count'),
         caseRGBIndex: yup.number().label('Case RGB Index').min(-1).max(100),
+        caseRGBBrightness: yup
+                .number()
+                .integer()
+                .min(0)
+                .max(CASE_BRIGHTNESS.length - 1)
+                .label('Case RGB Brightness'),
         ledButtonMap: yup.object(),
         gridGradientColorA: yup.string().label('Grid Color A').validateColor(),
         gridGradientColorB: yup.string().label('Grid Color B').validateColor(),
@@ -195,6 +247,7 @@ const schema = yup.object().shape({
         gridLeverPressColor: yup.string().label('Lever Press Color').validateColor(),
         gridCaseNormalColor: yup.string().label('Case Color').validateColor(),
         gridCaseLeverPressColor: yup.string().label('Case Press Color').validateColor(),
+        gridCaseGradient: yup.number().integer().label('Case Gradient').min(0).max(2),
         gridCaseUpIndices: yup.array().of(yup.number().integer().min(0).nullable()),
         gridCaseDownIndices: yup.array().of(yup.number().integer().min(0).nullable()),
         gridCaseRightIndices: yup.array().of(yup.number().integer().min(0).nullable()),
@@ -922,7 +975,27 @@ export default function LEDConfigPage() {
                                                                         <option value={0}>{t('LedConfig:grid.preset-a')}</option>
                                                                         <option value={1}>{t('LedConfig:grid.preset-b')}</option>
                                                                 </FormSelect>
+                                                                <FormSelect
+                                                                        label={t('LedConfig:grid.case-gradient-label')}
+                                                                        name="gridCaseGradient"
+                                                                        className="form-select-sm"
+                                                                        groupClassName="col-sm-4 mb-3"
+                                                                        value={values.gridCaseGradient}
+                                                                        error={errors.gridCaseGradient}
+                                                                        isInvalid={errors.gridCaseGradient}
+                                                                        onChange={(e) =>
+                                                                                setFieldValue(
+                                                                                        'gridCaseGradient',
+                                                                                        parseInt(e.target.value),
+                                                                                )
+                                                                        }
+                                                                >
+                                                                        <option value={0}>{t('LedConfig:grid.case-gradient-off')}</option>
+                                                                        <option value={1}>{t('LedConfig:grid.case-gradient-forward')}</option>
+                                                                        <option value={2}>{t('LedConfig:grid.case-gradient-reverse')}</option>
+                                                                </FormSelect>
                                                         </Row>
+                                                        <p>{t('LedConfig:grid.case-gradient-help')}</p>
                                                         <p>{t('LedConfig:grid.case-help-text')}</p>
                                                         <Row>
                                                                 {[{
@@ -1019,8 +1092,31 @@ export default function LEDConfigPage() {
 									}
 									min={0}
 								/>
+								<FormSelect
+									label={t('LedConfig:case.brightness-label')}
+									name="caseRGBBrightness"
+									hidden={parseInt(values.caseRGBType) === -1}
+									className="form-select-sm"
+									groupClassName="col-sm-2 mb-3"
+									value={values.caseRGBBrightness}
+									error={errors.caseRGBBrightness}
+									isInvalid={errors.caseRGBBrightness}
+									onChange={(e) =>
+										setFieldValue('caseRGBBrightness', parseInt(e.target.value))
+									}
+								>
+									{CASE_BRIGHTNESS.map((o) => (
+										<option key={`caseRGBBrightness-option-${o.value}`} value={o.value}>
+											{o.label}
+										</option>
+									))}
+								</FormSelect>
 							</Row>
+							<CaseCountNotice values={values} setFieldValue={setFieldValue} t={t} />
 							<p>{t('LedConfig:case.sub-header-text')}</p>
+							<p hidden={parseInt(values.caseRGBType) === -1}>
+								{t('LedConfig:case.brightness-help-text')}
+							</p>
 						</Form.Group>
 					</Section>
 					<Button type="submit">{t('Common:button-save-label')}</Button>

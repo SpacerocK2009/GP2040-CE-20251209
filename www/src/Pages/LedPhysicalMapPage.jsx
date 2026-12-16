@@ -9,6 +9,7 @@ import WebApi from '../Services/WebApi';
 import {
 	MAX_PHYSICAL_LEDS,
 	OFF,
+	applyCaseInterval,
 	buildGroups,
 	canMergeWithNext,
 	compileRows,
@@ -20,6 +21,7 @@ import {
 	rowsFromMap,
 	splitRow,
 	unassignedGroups,
+	withMissingRows,
 } from '../Services/LedPhysicalMap';
 
 import './LedPhysicalMapPage.scss';
@@ -46,6 +48,7 @@ export default function LedPhysicalMapPage() {
 	const [enabled, setEnabled] = useState(false);
 	const [rows, setRows] = useState([]);
 	const [totalCount, setTotalCount] = useState(0);
+	const [caseInterval, setCaseInterval] = useState(1); // 2 = every other case LED
 	const [customMap, setCustomMap] = useState(null); // stored map that rows cannot express
 	const [selectedRow, setSelectedRow] = useState(-1);
 	const [dirty, setDirty] = useState(false);
@@ -65,10 +68,11 @@ export default function LedPhysicalMapPage() {
 			const storedMap = normaliseMap(data.physicalMap);
 			const storedCount = clampInt(data.physicalLedCount, 0, MAX_PHYSICAL_LEDS, 0);
 			setEnabled(!!data.physicalMapEnabled);
+			setCaseInterval(data.caseLedInterval === 2 ? 2 : 1);
 			if (storedMap.length > 0) {
 				const restored = rowsFromMap(storedMap, groups);
 				if (restored) {
-					setRows(restored);
+					setRows(withMissingRows(restored, groups));
 				} else {
 					setRows(defaultRows(groups));
 					setCustomMap(storedMap);
@@ -108,14 +112,20 @@ export default function LedPhysicalMapPage() {
 
 	const compiled = useMemo(() => compileRows(rows, totalCount), [rows, totalCount]);
 	const activeMap = customMap || compiled.map;
+	// What the strip really shows (case LEDs thinned out). Saving always keeps
+	// the complete activeMap so the rows can be restored.
+	const outputMap = useMemo(
+		() => applyCaseInterval(activeMap, ledOptions, caseInterval),
+		[activeMap, ledOptions, caseInterval],
+	);
 	// LEDs actually occupied by rows (without trailing dark padding)
 	const usedLength = customMap ? customMap.length : compileRows(rows).map.length;
 	const stripLength = Math.max(activeMap.length, totalCount);
 	const overLimit = stripLength > MAX_PHYSICAL_LEDS;
 	const unassigned = useMemo(() => (customMap ? [] : unassignedGroups(groups, rows)), [groups, rows, customMap]);
 	const overlaps = useMemo(() => overlappingGroups(groups), [groups]);
-	const litCount = activeMap.filter((v) => v >= 0).length;
-	const currentMa = estimateCurrentMa(activeMap, ledOptions?.brightnessMaximum);
+	const litCount = outputMap.filter((v) => v >= 0).length;
+	const currentMa = estimateCurrentMa(outputMap, ledOptions);
 
 	const physicalToRow = useMemo(() => {
 		const lookup = {};
@@ -170,7 +180,7 @@ export default function LedPhysicalMapPage() {
 				return {
 					mode: 'preview',
 					count,
-					map: activeMap.slice(0, MAX_PHYSICAL_LEDS),
+					map: outputMap.slice(0, MAX_PHYSICAL_LEDS),
 					start: range ? range[0] : -1,
 					end: range ? range[1] : -1,
 					color: 0xffffff,
@@ -179,7 +189,7 @@ export default function LedPhysicalMapPage() {
 			default:
 				return { mode: 'off' };
 		}
-	}, [testMode, selectedRow, singleIndex, compiled, activeMap, stripLength, customMap]);
+	}, [testMode, selectedRow, singleIndex, compiled, outputMap, stripLength, customMap]);
 
 	const lastCommand = useRef({ mode: 'off' });
 
@@ -216,6 +226,7 @@ export default function LedPhysicalMapPage() {
 			physicalMapEnabled: enabled,
 			physicalLedCount: count,
 			physicalMap: map,
+			caseLedInterval: caseInterval,
 		});
 		if (ok) setDirty(false);
 		setSaveMessage(ok ? t('LedPhysicalMap:save-success') : t('LedPhysicalMap:save-error'));
@@ -229,6 +240,7 @@ export default function LedPhysicalMapPage() {
 			physicalMapEnabled: enabled,
 			physicalLedCount: Math.min(stripLength, MAX_PHYSICAL_LEDS),
 			physicalMap: activeMap.slice(0, MAX_PHYSICAL_LEDS),
+			caseLedInterval: caseInterval,
 		};
 		const blob = new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' });
 		const a = document.createElement('a');
@@ -252,12 +264,13 @@ export default function LedPhysicalMapPage() {
 				const count = clampInt(data.physicalLedCount, 0, MAX_PHYSICAL_LEDS, map.length);
 				const restored = rowsFromMap(map, groups);
 				if (restored) {
-					setRows(restored);
+					setRows(withMissingRows(restored, groups));
 					setCustomMap(null);
 				} else {
 					setCustomMap(map);
 				}
 				setTotalCount(count);
+				if (data.caseLedInterval) setCaseInterval(data.caseLedInterval === 2 ? 2 : 1);
 				if (typeof data.physicalMapEnabled === 'boolean') setEnabled(data.physicalMapEnabled);
 				setDirty(true);
 				setSaveMessage(t('LedPhysicalMap:import-success'));
@@ -279,6 +292,7 @@ export default function LedPhysicalMapPage() {
 			? groups.find((g) => logical >= g.start && logical < g.start + g.count)
 			: groups[groupIndex[rows[rowIdx]?.groupKey]];
 		const hue = groupHue(group ? groups.indexOf(group) : 0);
+		if (outputMap[p] < 0) return { borderColor: `hsl(${hue} 70% 45%)` }; // skipped case LED
 		return { backgroundColor: `hsl(${hue} 70% 45%)`, color: '#fff' };
 	};
 
@@ -286,7 +300,7 @@ export default function LedPhysicalMapPage() {
 		const logical = activeMap[p];
 		if (logical === undefined || logical < 0) return t('LedPhysicalMap:cell-off', { p });
 		const group = groups.find((g) => logical >= g.start && logical < g.start + g.count);
-		return t('LedPhysicalMap:cell-lit', { p, logical, label: groupLabel(group) });
+		return t(outputMap[p] < 0 ? 'LedPhysicalMap:cell-skipped' : 'LedPhysicalMap:cell-lit', { p, logical, label: groupLabel(group) });
 	};
 
 	const onCellClick = (p) => {
@@ -340,6 +354,25 @@ export default function LedPhysicalMapPage() {
 					</Col>
 				</Row>
 
+				{groups.some((g) => g.kind === 'case') && (
+					<Form.Group className="mb-3">
+						<Form.Label htmlFor="caseLedInterval">{t('LedPhysicalMap:interval-label')}</Form.Label>
+						<Form.Select
+							id="caseLedInterval"
+							className="led-interval-select"
+							value={caseInterval}
+							onChange={(e) => {
+								setCaseInterval(parseInt(e.target.value, 10));
+								setDirty(true);
+							}}
+						>
+							<option value={1}>{t('LedPhysicalMap:interval-all')}</option>
+							<option value={2}>{t('LedPhysicalMap:interval-alternate')}</option>
+						</Form.Select>
+						<Form.Text>{t('LedPhysicalMap:interval-help')}</Form.Text>
+					</Form.Group>
+				)}
+
 				{overLimit && <Alert variant="danger">{t('LedPhysicalMap:over-limit', { max: MAX_PHYSICAL_LEDS })}</Alert>}
 				{customMap && <Alert variant="warning">{t('LedPhysicalMap:custom-map-warning')}</Alert>}
 				{overlaps.length > 0 && (
@@ -357,7 +390,7 @@ export default function LedPhysicalMapPage() {
 				<h6>{t('LedPhysicalMap:strip-header')}</h6>
 				<div className="led-strip mb-3" role="list">
 					{Array.from({ length: Math.min(stripLength, MAX_PHYSICAL_LEDS) }, (_, p) => {
-						const lit = activeMap[p] !== undefined && activeMap[p] >= 0;
+						const lit = outputMap[p] !== undefined && outputMap[p] >= 0;
 						const selected = selectedRange && p >= selectedRange[0] && p <= selectedRange[1];
 						const single = testMode === 'single' && p === singleIndex;
 						return (

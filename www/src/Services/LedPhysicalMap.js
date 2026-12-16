@@ -14,6 +14,18 @@ export const OFF = -1;
 // Typical WS2812B current per LED at full white (12mA per channel).
 export const LED_FULL_WHITE_MA = 36;
 
+// Case LED brightness relative to the buttons (index = CaseRGBBrightness enum).
+export const CASE_BRIGHTNESS = [
+	{ value: 0, label: '1', ratio: 1 },
+	{ value: 1, label: '3/4', ratio: 3 / 4 },
+	{ value: 2, label: '1/2', ratio: 1 / 2 },
+	{ value: 3, label: '1/4', ratio: 1 / 4 },
+	{ value: 4, label: '1/6', ratio: 1 / 6 },
+	{ value: 5, label: '1/8', ratio: 1 / 8 },
+	{ value: 6, label: '1/10', ratio: 1 / 10 },
+	{ value: 7, label: '1/12', ratio: 1 / 12 },
+];
+
 const BUTTON_ORDER = [
 	'Up', 'Down', 'Left', 'Right', 'B1', 'B2', 'B3', 'B4',
 	'L1', 'R1', 'L2', 'R2', 'S1', 'S2', 'L3', 'R3', 'A1', 'A2',
@@ -178,6 +190,66 @@ export function rowsFromMap(map, groups) {
 	return same ? rows : null;
 }
 
+/**
+ * Add a 0-LED row for every group without one. Such rows do not exist in the
+ * stored map, so without this a group set to 0 LEDs could never be edited again.
+ * The compiled map is not changed.
+ */
+export function withMissingRows(rows, groups) {
+	const result = [...rows];
+	groups.forEach((g) => {
+		if (result.some((r) => r.groupKey === g.key)) return;
+		let at = 0;
+		result.forEach((r, i) => {
+			if (r.start < g.start) at = i + 1;
+		});
+		result.splice(at, 0, { groupKey: g.key, start: g.start, count: g.count, physical: 0, gap: 0 });
+	});
+	return result;
+}
+
+/** Logical case range [start, end), limited to the logical frame. */
+export function caseRange(options) {
+	const start = toInt(options?.caseRGBIndex);
+	const count = Math.max(0, toInt(options?.caseRGBCount, 0));
+	if (start < 0 || start >= LOGICAL_LED_MAX) return { start: 0, end: 0 };
+	return { start, end: Math.min(start + count, LOGICAL_LED_MAX) };
+}
+
+/**
+ * Map as it is really output: with interval 2 only every other case LED stays
+ * lit, counted along the strip (same rule as setupPhysicalMap() in the firmware).
+ */
+export function applyCaseInterval(map, options, interval) {
+	if (toInt(interval, 1) !== 2) return map;
+	const { start, end } = caseRange(options);
+	let light = true;
+	return map.map((v) => {
+		if (v < start || v >= end) return v;
+		const result = light ? v : OFF;
+		light = !light;
+		return result;
+	});
+}
+
+/**
+ * How the case LED count relates to the physical map.
+ * physical: physical LEDs lit for the case (after the case LED interval)
+ * needed: logical LED count that covers everything the map and the Grid
+ *         Gradient lever directions use (the count effects should run over)
+ */
+export function caseUsage(map, options) {
+	const { start } = caseRange(options);
+	const enabled = toInt(options?.caseRGBIndex) >= 0;
+	const mapped = enabled ? map.filter((v) => v >= start) : [];
+	const directions = DIRECTION_KEYS.flatMap(([key]) => options?.[key] || [])
+		.map((v) => toInt(v))
+		.filter((v) => enabled && v >= start && v < LOGICAL_LED_MAX);
+	const last = Math.max(start - 1, ...mapped, ...directions);
+	const physical = toInt(options?.caseLedInterval, 1) === 2 ? Math.ceil(mapped.length / 2) : mapped.length;
+	return { physical, needed: mapped.length > 0 ? last - start + 1 : 0 };
+}
+
 /** Split a row into two halves of its logical range (case blocks etc.). */
 export function splitRow(rows, index) {
 	const row = rows[index];
@@ -222,10 +294,18 @@ export function unassignedGroups(groups, rows) {
 	);
 }
 
-/** Rough worst-case current (all lit LEDs full white at the maximum brightness step). */
-export function estimateCurrentMa(map, brightnessMaximum) {
-	const lit = map.filter((v) => v >= 0).length;
-	const scale = Math.min(255, Math.max(0, toInt(brightnessMaximum, 255))) / 255;
+/**
+ * Rough worst-case current (all lit LEDs full white at the maximum brightness
+ * step, case LEDs reduced by the case brightness setting).
+ */
+export function estimateCurrentMa(map, options) {
+	const { start, end } = caseRange(options);
+	const caseRatio = CASE_BRIGHTNESS[toInt(options?.caseRGBBrightness, 0)]?.ratio ?? 1;
+	const lit = map.reduce((sum, v) => {
+		if (v < 0) return sum;
+		return sum + (v >= start && v < end ? caseRatio : 1);
+	}, 0);
+	const scale = Math.min(255, Math.max(0, toInt(options?.brightnessMaximum, 255))) / 255;
 	return Math.round(lit * LED_FULL_WHITE_MA * scale);
 }
 

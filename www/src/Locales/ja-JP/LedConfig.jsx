@@ -30,6 +30,16 @@ export default {
 		'case-type-off': 'オフ',
 		'case-type-ambient': 'アンビエント',
 		'case-type-linked': '同期',
+		'brightness-label': 'ケースの輝度',
+		'brightness-help-text':
+			'ケースの輝度は、ボタンやレバーの明るさを1としたときのケースLEDの明るさです。ボタンとレバーの明るさは変わりません。',
+		'count-mapped-text':
+			'LED物理マッピングにより、ケースは実際には{{physical}}個のLEDで点灯します。ここの「LED数」は演出の計算に使う論理LEDの数なので、実際の個数に合わせる必要はありません。',
+		'count-over-limit':
+			'論理LEDは全体で100個までです。この開始インデックスで使えるLED数は最大{{max}}個で、超えた分は無視されます。',
+		'count-too-few':
+			'マッピングやレバー方向の設定で{{needed}}個まで使っています。LED数がこれより少ないと、一部のケースLEDが点灯しません。',
+		'count-fix-button': 'LED数を{{needed}}にする',
 	},
 	'pled-pin-label': 'PLED #{{pin}} GPIO 端子',
 	'pled-index-label': 'PLED #{{index}} インデックス',
@@ -65,8 +75,14 @@ export default {
                 'speed-normal': '普通',
                 'speed-fast': '速い',
                 'speed-very-fast': 'とても速い',
+                'case-gradient-label': '上下左右以外のケースLED',
+                'case-gradient-off': 'ケース通常カラーで固定',
+                'case-gradient-forward': 'ボタンと同じグラデーション',
+                'case-gradient-reverse': 'ボタンと同じグラデーション（逆向きに流す）',
+                'case-gradient-help':
+                        '「上下左右以外のケースLED」は、下の上下左右の欄に番号がないケースLEDのことです。グラデーションにすると、カラーA〜Dと速度をボタンと共有します。',
                 'case-help-text':
-                        'ケースLEDインデックスはケースRGB開始位置からのオフセットです。空欄の場合はその方向のLEDをスキップします。',
+                        'ケースLEDの番号は、ケースRGB開始位置からの相対値ではなく、論理LEDの番号そのものです。空欄の場合はその方向のLEDをスキップします。',
                 'case-up-label': '上方向のケースLED',
                 'case-down-label': '下方向のケースLED',
                 'case-right-label': '右方向のケースLED',

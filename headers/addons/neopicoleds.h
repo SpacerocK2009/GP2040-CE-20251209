@@ -320,6 +320,7 @@ private:
     std::vector<std::vector<Pixel>> createLEDLayout(ButtonLayout layout, uint8_t ledsPerPixel, uint8_t ledButtonCount);
     uint8_t setupButtonPositions();
     void setupPhysicalMap(const LEDOptions& ledOptions);
+    void applyCaseBrightness(const LEDOptions& ledOptions);
     void outputFrame();
     bool pollLedTest();
     void renderLedTest();

@@ -259,10 +259,11 @@ void GridGradient::renderCaseLeds(RGB (&frame)[100], const std::set<uint32_t> &p
         { GAMEPAD_MASK_DL, options.gridCaseLeftIndices_count, options.gridCaseLeftIndices },
     };
 
+    bool isDirectionLed[100] = {};
+    uint32_t gradientCount = limit; // case LEDs that belong to no direction
     std::set<uint32_t> activeTargets;
     for (auto &config : configs) {
-        if (!isMaskPressed(config.mask, pressedMasks))
-            continue;
+        const bool directionPressed = isMaskPressed(config.mask, pressedMasks);
 
         for (pb_size_t i = 0; i < config.count; i++) {
             int32_t configuredIndex = config.values[i];
@@ -271,14 +272,38 @@ void GridGradient::renderCaseLeds(RGB (&frame)[100], const std::set<uint32_t> &p
 
             uint32_t target = static_cast<uint32_t>(configuredIndex);
             if (target >= static_cast<uint32_t>(start) && target < static_cast<uint32_t>(start) + limit) {
-                activeTargets.insert(target);
+                if (!isDirectionLed[target]) {
+                    isDirectionLed[target] = true;
+                    gradientCount--;
+                }
+                if (directionPressed) {
+                    activeTargets.insert(target);
+                }
             }
         }
     }
 
+    const bool useGradient = options.gridCaseGradient == 1 || options.gridCaseGradient == 2;
+    const bool reverse = options.gridCaseGradient == 2;
+    const RGB colorA(options.gridGradientColorA);
+    const RGB colorB(options.gridGradientColorB);
+    const RGB colorC(options.gridGradientColorC);
+    const RGB colorD(options.gridGradientColorD);
+    uint32_t gradientIndex = 0;
+
     for (uint32_t i = 0; i < limit; i++) {
         uint32_t target = static_cast<uint32_t>(start + i);
         bool pressed = activeTargets.find(target) != activeTargets.end();
+
+        // Keep the fade from an earlier lever press, but fade into the gradient.
+        RGB baseColor = caseNormal;
+        if (useGradient && !isDirectionLed[target]) {
+            // One full colour cycle over these LEDs, in step with the buttons.
+            const uint32_t position = reverse ? (gradientCount - 1 - gradientIndex) : gradientIndex;
+            const float offset = static_cast<float>(position) / static_cast<float>(gradientCount);
+            baseColor = columnColor(std::fmod(globalPhase + offset, 1.0f), colorA, colorB, colorC, colorD);
+            gradientIndex++;
+        }
 
         if (pressed) {
             times[target] = coolDownTimeInMs;
@@ -286,7 +311,7 @@ void GridGradient::renderCaseLeds(RGB (&frame)[100], const std::set<uint32_t> &p
             frame[target] = casePress;
         } else {
             DecrementFadeCounter(target);
-            frame[target] = BlendColor(hitColor[target], caseNormal, times[target]);
+            frame[target] = BlendColor(hitColor[target], baseColor, times[target]);
         }
     }
 }

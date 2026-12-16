@@ -403,6 +403,51 @@ void NeoPicoLEDAddon::setupPhysicalMap(const LEDOptions& ledOptions) {
 		const uint8_t logical = ledOptions.physicalMap.bytes[p];
 		physicalMap[p] = (logical < LOGICAL_LED_MAX) ? logical : PHYSICAL_MAP_OFF;
 	}
+
+	// Light only every other case LED. The stored map stays complete, so the
+	// setting can be switched back without editing the map.
+	if (ledOptions.caseLedInterval == 2 && ledOptions.caseRGBIndex >= 0 && ledOptions.caseRGBIndex < LOGICAL_LED_MAX) {
+		const uint32_t caseStart = ledOptions.caseRGBIndex;
+		const uint32_t caseEnd = caseStart + std::min<uint32_t>(ledOptions.caseRGBCount, LOGICAL_LED_MAX - caseStart);
+		bool light = true;
+		for (uint16_t p = 0; p < physicalLedCount; p++) {
+			if (physicalMap[p] < caseStart || physicalMap[p] >= caseEnd) // includes PHYSICAL_MAP_OFF
+				continue;
+			if (!light)
+				physicalMap[p] = PHYSICAL_MAP_OFF;
+			light = !light;
+		}
+	}
+}
+
+// Dims only the case LEDs. Runs on the finished logical frame, which is fully
+// rewritten every tick, so the scaling never accumulates.
+void NeoPicoLEDAddon::applyCaseBrightness(const LEDOptions& ledOptions) {
+	static const struct { uint8_t num; uint8_t den; } scales[] = {
+		{1, 1}, {3, 4}, {1, 2}, {1, 4}, {1, 6}, {1, 8}, {1, 10}, {1, 12}
+	};
+
+	const uint32_t level = static_cast<uint32_t>(ledOptions.caseRGBBrightness);
+	if (level == 0 || level >= sizeof(scales) / sizeof(scales[0]))
+		return; // full brightness, or an invalid stored value
+
+	const int32_t start = ledOptions.caseRGBIndex;
+	if (start < 0 || start >= LOGICAL_LED_MAX)
+		return;
+
+	const uint32_t num = scales[level].num;
+	const uint32_t den = scales[level].den;
+	const uint32_t end = start + std::min<uint32_t>(ledOptions.caseRGBCount, LOGICAL_LED_MAX - start);
+	for (uint32_t i = start; i < end; i++) {
+		const uint32_t color = frame[i];
+		uint32_t scaled = 0;
+		// Per channel (any LED format). Round up so a lit channel never turns off.
+		for (uint32_t shift = 0; shift < 32; shift += 8) {
+			const uint32_t channel = (color >> shift) & 0xFF;
+			scaled |= ((channel * num + den - 1) / den) << shift;
+		}
+		frame[i] = scaled;
+	}
 }
 
 void NeoPicoLEDAddon::outputFrame() {
@@ -797,6 +842,8 @@ void NeoPicoLEDAddon::process() {
                     }
             }
     }
+
+    applyCaseBrightness(ledOptions);
 
     if (pollLedTest())
         renderLedTest();

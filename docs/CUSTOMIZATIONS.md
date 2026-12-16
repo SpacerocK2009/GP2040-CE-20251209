@@ -12,7 +12,7 @@ custom_commit: 4bf608ffd41a5dd808882750eab3b9f34324c99d
 
 ### Grid Gradientプリセット設定UIの追加
 - 目的: コントローラ内蔵のGrid GradientアニメーションをWebConfigから配色・速度・プリセットを設定できるようにするため。
-- 変更点: LEDConfigページにGrid Gradientセクションを新設し、4色グラデーション、押下色、レバー/ケース色、速度、プリセット、ケースLEDオフセット入力を追加。色選択は共通ピッカーで操作。送信時に数値・配列を整形してAPIへ渡す。表示用の速度ラベルを各ロケールに追加。【F:docs/_customization_evidence/full.patch†L2377-L2764】【F:docs/_customization_evidence/changed_files_name_status.txt†L34-L48】
+- 変更点: LEDConfigページにGrid Gradientセクションを新設し、4色グラデーション、押下色、レバー/ケース色、速度、プリセット、ケースLED番号入力を追加。色選択は共通ピッカーで操作。送信時に数値・配列を整形してAPIへ渡す。表示用の速度ラベルを各ロケールに追加。【F:docs/_customization_evidence/full.patch†L2377-L2764】【F:docs/_customization_evidence/changed_files_name_status.txt†L34-L48】
 - 影響範囲: WebConfig LED設定UIと保存されるanimationOptions/ledOptions。
 - 関連ファイル: www/src/Pages/LEDConfigPage.jsx、www/src/Services/WebApi.js、www/src/Services/Utilities.ts、www/src/Locales/*/LedConfig.jsx。【F:docs/_customization_evidence/changed_files_name_status.txt†L34-L53】
 - 設定項目: gridGradientColorA/B/C/D, gridButtonPressColor, gridGradientSpeed, gridGradientPreset, gridLeverNormalColor, gridLeverPressColor, gridCaseNormalColor, gridCaseLeverPressColor, gridCaseUp/Down/Right/LeftIndices。
@@ -31,8 +31,8 @@ custom_commit: 4bf608ffd41a5dd808882750eab3b9f34324c99d
 - 変更点: AnimationEffectsにEFFECT_GRID_GRADIENTを追加し、GridGradientクラスで列ごとの波形生成、プリセットB配置、押下/レバー/ケース色の反映、速度列挙を実装。Case RGBがGrid Gradient中は既存アンビエント処理を無効化。プリセットBは7x4配置をハードコードし、速度・間隔のテーブルを定義。【F:docs/_customization_evidence/full.patch†L440-L454】【F:docs/_customization_evidence/full.patch†L760-L980】【F:docs/_customization_evidence/full.patch†L617-L624】
 - 影響範囲: LEDアニメーション選択時の挙動、Case RGBとの連携、設定保存フォーマット。
 - 関連ファイル: proto/enums.proto, proto/config.proto, src/animationstation/effects/gridgradient.cpp, headers/animationstation/effects/gridgradient.h, src/animationstation/animationstation.cpp, src/addons/neopicoleds.cpp。【F:docs/_customization_evidence/changed_files_name_status.txt†L6-L20】【F:docs/_customization_evidence/changed_files_name_status.txt†L15-L18】
-- 設定項目: GridGradientSpeed列挙（very slow/slow/normal/fast/very fast）、グラデーション4色、押下色、レバー/ケース色、ケースLEDオフセット、プリセット選択。
-- 注意点: ケースLEDのオフセットはcaseRGBIndexからの相対値で、実行時に範囲外は無視。プリセットBは固定マスク配置。 
+- 設定項目: GridGradientSpeed列挙（very slow/slow/normal/fast/very fast）、グラデーション4色、押下色、レバー/ケース色、ケースLED番号、プリセット選択。
+- 注意点: ケースLEDの番号は論理LEDの絶対番号（caseRGBIndexからの相対値ではない）で、caseRGBIndex〜caseRGBIndex+caseRGBCount-1の範囲外は実行時に無視。プリセットBは固定マスク配置。 
 - 関連コミット: e6515608以降のGrid Gradient系列。【F:docs/_customization_evidence/commits.txt†L8-L29】
 
 ## 入力

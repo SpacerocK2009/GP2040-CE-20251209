@@ -221,10 +221,12 @@ app.get('/api/getGamepadOptions', (req, res) => {
 
 // LED options mock modelled on the BLOODLORD controller (15 buttons x 2 LEDs,
 // 40 case LEDs) so the LED physical mapping page can be exercised locally.
-const mockLedPhysicalMap = {
+// Saved values are kept in memory, like on the device.
+const mockSavedLedOptions = {
 	physicalMapEnabled: false,
 	physicalLedCount: 0,
 	physicalMap: [],
+	caseLedInterval: 1,
 };
 
 app.get('/api/getLedOptions', (req, res) => {
@@ -269,6 +271,7 @@ app.get('/api/getLedOptions', (req, res) => {
 		caseRGBType: 1,
 		caseRGBIndex: 30,
 		caseRGBCount: 40,
+		caseRGBBrightness: 0,
 		turnOffWhenSuspended: 0,
 		gridGradientColorA: 0xff8000,
 		gridGradientColorB: 0xff0000,
@@ -281,18 +284,25 @@ app.get('/api/getLedOptions', (req, res) => {
 		gridLeverPressColor: 0xffffff,
 		gridCaseNormalColor: 0xff0000,
 		gridCaseLeverPressColor: 0xffffff,
+		gridCaseGradient: 0,
 		gridCaseUpIndices: [42, 43, 44, 45],
 		gridCaseDownIndices: [34, 35, 36, 37],
 		gridCaseRightIndices: [30, 31, 32, 33],
 		gridCaseLeftIndices: [38, 39, 40, 41],
-		...mockLedPhysicalMap,
+		...mockSavedLedOptions,
 	});
+});
+
+app.post('/api/setLedOptions', (req, res) => {
+	console.log('/api/setLedOptions', JSON.stringify(req.body));
+	Object.assign(mockSavedLedOptions, req.body);
+	return res.send(req.body);
 });
 
 app.post('/api/setLedPhysicalMap', (req, res) => {
 	console.log('/api/setLedPhysicalMap', JSON.stringify(req.body));
-	Object.assign(mockLedPhysicalMap, req.body);
-	return res.send({ success: true, ...mockLedPhysicalMap });
+	Object.assign(mockSavedLedOptions, req.body);
+	return res.send({ success: true, ...mockSavedLedOptions });
 });
 
 app.post('/api/ledTest', (req, res) => {

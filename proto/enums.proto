@@ -520,6 +520,21 @@ enum CaseRGBType
     CASE_RGB_TYPE_LINKED = 1;
 };
 
+// Case LED brightness relative to the button/lever LEDs (BLOODLORD).
+enum CaseRGBBrightness
+{
+    option (nanopb_enumopt).long_names = false;
+
+    CASE_RGB_BRIGHTNESS_FULL = 0;
+    CASE_RGB_BRIGHTNESS_3_4 = 1;
+    CASE_RGB_BRIGHTNESS_1_2 = 2;
+    CASE_RGB_BRIGHTNESS_1_4 = 3;
+    CASE_RGB_BRIGHTNESS_1_6 = 4;
+    CASE_RGB_BRIGHTNESS_1_8 = 5;
+    CASE_RGB_BRIGHTNESS_1_10 = 6;
+    CASE_RGB_BRIGHTNESS_1_12 = 7;
+};
+
 enum AmbientEffectType
 {
     option (nanopb_enumopt).long_names = false;
