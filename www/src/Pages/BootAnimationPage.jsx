@@ -140,7 +140,12 @@ function SlotEditor({ slot, status, limits, onChanged }) {
 		} else {
 			setMessage({
 				variant: 'danger',
-				text: t('BootAnimation:upload-failed', { step: result.step }),
+				text: t('BootAnimation:upload-failed', {
+					step: result.step,
+					error: t(`BootAnimation:error-${result.error}`, {
+						defaultValue: result.error,
+					}),
+				}),
 			});
 		}
 		onChanged();
@@ -150,7 +155,7 @@ function SlotEditor({ slot, status, limits, onChanged }) {
 		if (!window.confirm(t('BootAnimation:clear-confirm', { slot: slotLabel })))
 			return;
 		setMessage(null);
-		const ok = await WebApi.clearBootAnimation(slot.id);
+		const { ok } = await WebApi.clearBootAnimation(slot.id);
 		setMessage(
 			ok
 				? { variant: 'success', text: t('BootAnimation:clear-success') }

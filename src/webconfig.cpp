@@ -353,23 +353,24 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
     LWIP_UNUSED_ARG(connection);
 
     // Cache the received data to http_post_payload
-    while (p != NULL)
+    for (struct pbuf* q = p; q != NULL; q = q->next)
     {
-        if (http_post_payload_len + p->len <= LWIP_HTTPD_POST_MAX_PAYLOAD_LEN)
+        if (http_post_payload_len == 0xffff)
+            break;
+        if (http_post_payload_len + q->len <= LWIP_HTTPD_POST_MAX_PAYLOAD_LEN)
         {
-            MEMCPY(http_post_payload + http_post_payload_len, p->payload, p->len);
-            http_post_payload_len += p->len;
+            MEMCPY(http_post_payload + http_post_payload_len, q->payload, q->len);
+            http_post_payload_len += q->len;
         }
         else // Buffer overflow
         {
             http_post_payload_len = 0xffff;
-            break;
         }
-
-        p = p->next;
     }
 
-    // Need to release memory here or will leak
+    // lwIP hands the pbuf chain to the application, which must free it.
+    // (Freeing the loop cursor, which is NULL by now, leaked every POST's
+    // buffers and exhausted the pbuf pool after a few large requests.)
     pbuf_free(p);
 
     // If the buffer overflows, error out
@@ -551,6 +552,15 @@ std::string setSplashImage()
 // Upload: bootAnimationBegin -> bootAnimationChunk (4 KB each, in order) ->
 // bootAnimationCommit. The slot stays empty until the commit succeeds.
 
+// The upload requests have a handful of fields; parsing in place (zero-copy)
+// needs far less than the 16 KB document get_post_data() allocates.
+static DynamicJsonDocument getBootAnimationPostData()
+{
+    DynamicJsonDocument doc(512);
+    deserializeJson(doc, http_post_payload, http_post_payload_len);
+    return doc;
+}
+
 static bool readBootAnimationSlot(const DynamicJsonDocument& doc, BootAnimationId& id)
 {
     if (!doc["slot"].is<int>())
@@ -562,10 +572,12 @@ static bool readBootAnimationSlot(const DynamicJsonDocument& doc, BootAnimationI
     return true;
 }
 
-static std::string bootAnimationResult(bool success)
+static std::string bootAnimationResult(BootAnimationStoreResult result)
 {
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(1));
-    doc["success"] = success;
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(2));
+    doc["success"] = result == BOOT_ANIMATION_STORE_OK;
+    if (result != BOOT_ANIMATION_STORE_OK)
+        doc["error"] = bootAnimationStoreResultName(result);
     return serialize_json(doc);
 }
 
@@ -603,21 +615,23 @@ std::string getBootAnimations()
 
 std::string setBootAnimationBegin()
 {
-    DynamicJsonDocument doc = get_post_data();
+    DynamicJsonDocument doc = getBootAnimationPostData();
     BootAnimationId id;
-    return bootAnimationResult(readBootAnimationSlot(doc, id) && bootAnimationStoreBegin(id));
+    if (!readBootAnimationSlot(doc, id))
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    return bootAnimationResult(bootAnimationStoreBegin(id));
 }
 
 std::string setBootAnimationChunk()
 {
-    DynamicJsonDocument doc = get_post_data();
+    DynamicJsonDocument doc = getBootAnimationPostData();
     BootAnimationId id;
     if (!readBootAnimationSlot(doc, id) || !doc["offset"].is<uint32_t>() || !doc["data"].is<const char*>())
-        return bootAnimationResult(false);
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    const char* encoded = doc["data"];
     std::string decoded;
-    std::string encoded = doc["data"].as<const char*>();
-    if (!Base64::Decode(encoded, decoded) || decoded.empty())
-        return bootAnimationResult(false);
+    if (!Base64::Decode(encoded, strlen(encoded), decoded) || decoded.empty())
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
     uint32_t offset = doc["offset"];
     return bootAnimationResult(bootAnimationStoreWriteChunk(id, offset,
         reinterpret_cast<const uint8_t*>(decoded.data()), decoded.size()));
@@ -625,19 +639,21 @@ std::string setBootAnimationChunk()
 
 std::string setBootAnimationCommit()
 {
-    DynamicJsonDocument doc = get_post_data();
+    DynamicJsonDocument doc = getBootAnimationPostData();
     BootAnimationId id;
     if (!readBootAnimationSlot(doc, id) || !doc["length"].is<uint32_t>() || !doc["crc32"].is<uint32_t>())
-        return bootAnimationResult(false);
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
     const char* name = doc["name"].is<const char*>() ? doc["name"].as<const char*>() : "";
     return bootAnimationResult(bootAnimationStoreCommit(id, doc["length"], doc["crc32"], name));
 }
 
 std::string setBootAnimationClear()
 {
-    DynamicJsonDocument doc = get_post_data();
+    DynamicJsonDocument doc = getBootAnimationPostData();
     BootAnimationId id;
-    return bootAnimationResult(readBootAnimationSlot(doc, id) && bootAnimationStoreClear(id));
+    if (!readBootAnimationSlot(doc, id))
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    return bootAnimationResult(bootAnimationStoreClear(id));
 }
 
 std::string setProfileOptions()

@@ -982,7 +982,7 @@ app.post('/api/setBootAnimationBegin', (req, res) => {
 		slot.stored = null;
 		slot.data = Buffer.alloc(0);
 	}
-	res.send({ success: !!slot });
+	res.send(slot ? { success: true } : { success: false, error: 'param' });
 });
 
 app.post('/api/setBootAnimationChunk', (req, res) => {
@@ -1002,29 +1002,29 @@ app.post('/api/setBootAnimationChunk', (req, res) => {
 		bytes.copy(next, offset);
 		slot.data = next;
 	}
-	res.send({ success: !!ok });
+	res.send(ok ? { success: true } : { success: false, error: 'param' });
 });
 
 app.post('/api/setBootAnimationCommit', (req, res) => {
 	const slot = bootSlot(req);
 	const { length, crc32, name } = req.body ?? {};
 	if (!slot || !Number.isInteger(length) || length <= 0 || length > slot.data.length) {
-		return res.send({ success: false });
+		return res.send({ success: false, error: 'verify' });
 	}
 	const data = slot.data.subarray(0, length);
-	if (bootCrc32(data) !== crc32) return res.send({ success: false });
+	if (bootCrc32(data) !== crc32) return res.send({ success: false, error: 'verify' });
 	let offset = 0;
 	let frames = 0;
 	let totalMs = 0;
 	while (offset + 4 <= length) {
 		const delay = data.readUInt16LE(offset);
 		const size = data.readUInt16LE(offset + 2);
-		if (!delay || !size) return res.send({ success: false });
+		if (!delay || !size) return res.send({ success: false, error: 'verify' });
 		offset += 4 + size;
 		frames++;
 		totalMs += delay;
 	}
-	if (offset !== length || frames === 0 || frames > 255) return res.send({ success: false });
+	if (offset !== length || frames === 0 || frames > 255) return res.send({ success: false, error: 'verify' });
 	slot.stored = { frames, totalMs, bytes: length, name: String(name ?? '').slice(0, 39) };
 	console.log('/api/setBootAnimationCommit', req.body.slot, slot.stored);
 	return res.send({ success: true });
@@ -1033,7 +1033,7 @@ app.post('/api/setBootAnimationCommit', (req, res) => {
 app.post('/api/setBootAnimationClear', (req, res) => {
 	const slot = bootSlot(req);
 	if (slot) slot.stored = null;
-	res.send({ success: !!slot });
+	res.send(slot ? { success: true } : { success: false, error: 'param' });
 });
 
 app.post('/api/*', (req, res) => {

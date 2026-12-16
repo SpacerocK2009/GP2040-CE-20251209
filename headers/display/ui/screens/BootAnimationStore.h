@@ -59,11 +59,22 @@ bool bootAnimationStoreLoad(BootAnimationId id, LoadedBootAnimation& out);
 // The animation for an input mode: uploaded one first, then built-in.
 bool loadBootAnimationForInputMode(InputMode mode, LoadedBootAnimation& out);
 
-// Upload steps (web configurator, core 0). Each returns false on bad input.
-bool bootAnimationStoreBegin(BootAnimationId id);  // invalidates the slot
-bool bootAnimationStoreWriteChunk(BootAnimationId id, uint32_t offset, const uint8_t* data, size_t length);
-bool bootAnimationStoreCommit(BootAnimationId id, uint32_t dataLength, uint32_t crc32, const char* name);
-bool bootAnimationStoreClear(BootAnimationId id);
+enum BootAnimationStoreResult {
+    BOOT_ANIMATION_STORE_OK = 0,
+    BOOT_ANIMATION_STORE_ERR_PARAM,        // bad slot, offset or length
+    BOOT_ANIMATION_STORE_ERR_UNAVAILABLE,  // firmware overlaps the region
+    BOOT_ANIMATION_STORE_ERR_MEMORY,       // out of heap
+    BOOT_ANIMATION_STORE_ERR_FLASH,        // flash_safe_execute failed
+    BOOT_ANIMATION_STORE_ERR_VERIFY,       // CRC or frame check failed
+};
+
+const char* bootAnimationStoreResultName(BootAnimationStoreResult result);
+
+// Upload steps (web configurator, core 0).
+BootAnimationStoreResult bootAnimationStoreBegin(BootAnimationId id);  // invalidates the slot
+BootAnimationStoreResult bootAnimationStoreWriteChunk(BootAnimationId id, uint32_t offset, const uint8_t* data, size_t length);
+BootAnimationStoreResult bootAnimationStoreCommit(BootAnimationId id, uint32_t dataLength, uint32_t crc32, const char* name);
+BootAnimationStoreResult bootAnimationStoreClear(BootAnimationId id);
 
 uint32_t bootAnimationCrc32(const uint8_t* data, size_t length);
 

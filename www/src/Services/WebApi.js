@@ -272,32 +272,68 @@ async function getBootAnimations() {
 	}
 }
 
+const BOOT_ANIMATION_RETRIES = 3;
+// Errors worth another try; bad input or a failed check will not change.
+const BOOT_ANIMATION_RETRYABLE = new Set(['network', 'flash', 'memory']);
+
 async function postBootAnimation(endpoint, body) {
-	try {
-		const response = await Http.post(`${baseUrl}/api/${endpoint}`, body);
-		return response.data?.success === true;
-	} catch (error) {
-		console.error(error);
-		return false;
+	let error = 'network';
+	for (let attempt = 0; attempt < BOOT_ANIMATION_RETRIES; attempt++) {
+		if (attempt > 0)
+			await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+		try {
+			const response = await Http.post(`${baseUrl}/api/${endpoint}`, body);
+			if (response.data?.success === true) return { ok: true };
+			error = response.data?.error || 'unknown';
+		} catch (err) {
+			console.error(err);
+			error = 'network';
+		}
+		if (!BOOT_ANIMATION_RETRYABLE.has(error)) break;
 	}
+	return { ok: false, error };
 }
 
 /**
  * Uploads a stored-format blob into a slot: begin, 4 KB chunks, commit.
- * Returns { ok, step } where step names the request that failed.
+ * Returns { ok, step, error } where step names the request that failed.
  */
-async function uploadBootAnimation({ slot, blob, crc, name, chunkBytes = 4096, toBase64, onProgress }) {
-	if (!(await postBootAnimation('setBootAnimationBegin', { slot }))) return { ok: false, step: 'begin' };
-	for (let offset = 0; offset < blob.length; offset += chunkBytes) {
+async function uploadBootAnimation({
+	slot,
+	blob,
+	crc,
+	name,
+	chunkBytes = 4096,
+	toBase64,
+	onProgress,
+}) {
+	let result = await postBootAnimation('setBootAnimationBegin', { slot });
+	if (!result.ok) return { ok: false, step: 'begin', error: result.error };
+	const chunks = Math.ceil(blob.length / chunkBytes);
+	for (let index = 0; index < chunks; index++) {
+		const offset = index * chunkBytes;
 		const data = toBase64(blob.subarray(offset, offset + chunkBytes));
-		if (!(await postBootAnimation('setBootAnimationChunk', { slot, offset, data }))) {
-			return { ok: false, step: 'chunk' };
+		result = await postBootAnimation('setBootAnimationChunk', {
+			slot,
+			offset,
+			data,
+		});
+		if (!result.ok) {
+			return {
+				ok: false,
+				step: `chunk ${index + 1}/${chunks}`,
+				error: result.error,
+			};
 		}
-		onProgress?.(Math.min(blob.length, offset + chunkBytes) / blob.length);
+		onProgress?.((index + 1) / chunks);
 	}
-	if (!(await postBootAnimation('setBootAnimationCommit', { slot, length: blob.length, crc32: crc, name }))) {
-		return { ok: false, step: 'commit' };
-	}
+	result = await postBootAnimation('setBootAnimationCommit', {
+		slot,
+		length: blob.length,
+		crc32: crc,
+		name,
+	});
+	if (!result.ok) return { ok: false, step: 'commit', error: result.error };
 	return { ok: true };
 }
 

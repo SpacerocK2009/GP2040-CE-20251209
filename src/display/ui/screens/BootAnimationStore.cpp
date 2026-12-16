@@ -200,55 +200,77 @@ static void __no_inline_not_in_flash_func(eraseAndProgram)(void* param) {
     }
 }
 
+const char* bootAnimationStoreResultName(BootAnimationStoreResult result) {
+    switch (result) {
+        case BOOT_ANIMATION_STORE_OK: return "ok";
+        case BOOT_ANIMATION_STORE_ERR_PARAM: return "param";
+        case BOOT_ANIMATION_STORE_ERR_UNAVAILABLE: return "unavailable";
+        case BOOT_ANIMATION_STORE_ERR_MEMORY: return "memory";
+        case BOOT_ANIMATION_STORE_ERR_FLASH: return "flash";
+        case BOOT_ANIMATION_STORE_ERR_VERIFY: return "verify";
+    }
+    return "unknown";
+}
+
 // Erases one sector and optionally programs data into it, with core 1 paused.
-static bool writeSector(uintptr_t address, const uint8_t* data, size_t length) {
+static BootAnimationStoreResult writeSector(uintptr_t address, const uint8_t* data, size_t length) {
     if (address < BOOT_ANIMATION_STORE_START ||
         address + FLASH_SECTOR_SIZE > BOOT_ANIMATION_STORE_START + BOOT_ANIMATION_COUNT * BOOT_ANIMATION_STORE_SLOT_SIZE ||
         address % FLASH_SECTOR_SIZE != 0 || length > FLASH_SECTOR_SIZE || length % FLASH_PAGE_SIZE != 0) {
-        return false;
+        return BOOT_ANIMATION_STORE_ERR_PARAM;
     }
     FlashOperation op = { (uint32_t)(address - XIP_BASE), data, length };
-    return flash_safe_execute(eraseAndProgram, &op, BOOT_ANIMATION_FLASH_TIMEOUT_MS) == PICO_OK;
+    if (flash_safe_execute(eraseAndProgram, &op, BOOT_ANIMATION_FLASH_TIMEOUT_MS) != PICO_OK) {
+        return BOOT_ANIMATION_STORE_ERR_FLASH;
+    }
+    return BOOT_ANIMATION_STORE_OK;
 }
 
-bool bootAnimationStoreBegin(BootAnimationId id) {
-    if (!validId(id) || !bootAnimationStoreAvailable()) {
-        return false;
-    }
+static BootAnimationStoreResult checkSlot(BootAnimationId id) {
+    if (!validId(id)) return BOOT_ANIMATION_STORE_ERR_PARAM;
+    if (!bootAnimationStoreAvailable()) return BOOT_ANIMATION_STORE_ERR_UNAVAILABLE;
+    return BOOT_ANIMATION_STORE_OK;
+}
+
+BootAnimationStoreResult bootAnimationStoreBegin(BootAnimationId id) {
+    BootAnimationStoreResult result = checkSlot(id);
+    if (result != BOOT_ANIMATION_STORE_OK) return result;
     return writeSector(slotAddress(id), nullptr, 0);
 }
 
-bool bootAnimationStoreClear(BootAnimationId id) {
+BootAnimationStoreResult bootAnimationStoreClear(BootAnimationId id) {
     return bootAnimationStoreBegin(id);
 }
 
-bool bootAnimationStoreWriteChunk(BootAnimationId id, uint32_t offset, const uint8_t* data, size_t length) {
-    if (!validId(id) || !bootAnimationStoreAvailable() || data == nullptr || length == 0 ||
-        offset % FLASH_SECTOR_SIZE != 0 || length > FLASH_SECTOR_SIZE ||
+BootAnimationStoreResult bootAnimationStoreWriteChunk(BootAnimationId id, uint32_t offset, const uint8_t* data, size_t length) {
+    BootAnimationStoreResult result = checkSlot(id);
+    if (result != BOOT_ANIMATION_STORE_OK) return result;
+    if (data == nullptr || length == 0 || offset % FLASH_SECTOR_SIZE != 0 || length > FLASH_SECTOR_SIZE ||
         offset + length > BOOT_ANIMATION_STORE_MAX_BYTES) {
-        return false;
+        return BOOT_ANIMATION_STORE_ERR_PARAM;
     }
     // Pad to whole pages; the padding is never read (dataLength bounds it).
     size_t padded = (length + FLASH_PAGE_SIZE - 1) / FLASH_PAGE_SIZE * FLASH_PAGE_SIZE;
     uint8_t* buffer = new (std::nothrow) uint8_t[padded];
     if (buffer == nullptr) {
-        return false;
+        return BOOT_ANIMATION_STORE_ERR_MEMORY;
     }
     memset(buffer, 0xFF, padded);
     memcpy(buffer, data, length);
-    bool ok = writeSector(slotAddress(id) + BOOT_ANIMATION_STORE_SECTOR_SIZE + offset, buffer, padded);
+    result = writeSector(slotAddress(id) + BOOT_ANIMATION_STORE_SECTOR_SIZE + offset, buffer, padded);
     delete[] buffer;
-    return ok;
+    return result;
 }
 
-bool bootAnimationStoreCommit(BootAnimationId id, uint32_t dataLength, uint32_t crc32, const char* name) {
-    if (!validId(id) || !bootAnimationStoreAvailable() ||
-        dataLength == 0 || dataLength > BOOT_ANIMATION_STORE_MAX_BYTES) {
-        return false;
+BootAnimationStoreResult bootAnimationStoreCommit(BootAnimationId id, uint32_t dataLength, uint32_t crc32, const char* name) {
+    BootAnimationStoreResult result = checkSlot(id);
+    if (result != BOOT_ANIMATION_STORE_OK) return result;
+    if (dataLength == 0 || dataLength > BOOT_ANIMATION_STORE_MAX_BYTES) {
+        return BOOT_ANIMATION_STORE_ERR_PARAM;
     }
     const uint8_t* data = slotData(id);
     if (bootAnimationCrc32(data, dataLength) != crc32) {
-        return false;
+        return BOOT_ANIMATION_STORE_ERR_VERIFY;
     }
 
     // Count frames and check that every one of them decodes.
@@ -261,7 +283,7 @@ bool bootAnimationStoreCommit(BootAnimationId id, uint32_t dataLength, uint32_t 
     uint32_t totalMs = 0;
     if (frameCount == 0 || offset != dataLength ||
         !parseFrames(data, dataLength, frameCount, nullptr, &totalMs, true)) {
-        return false;
+        return BOOT_ANIMATION_STORE_ERR_VERIFY;
     }
 
     uint8_t page[FLASH_PAGE_SIZE];

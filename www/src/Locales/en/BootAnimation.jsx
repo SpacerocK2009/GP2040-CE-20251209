@@ -5,7 +5,7 @@ export default {
 	'splash-note':
 		'To show it, enable the splash mode in Display Configuration. Changes appear from the next boot.',
 	'duration-note':
-		'The animation always plays to the end and holds its last frame. The "Splash Duration" in Display Configuration is actually in milliseconds (e.g. 3000 = 3 s); 0 loops the animation.',
+		'The animation always plays to the end and holds its last frame. This happens even when the "Splash Duration" in Display Configuration is shorter. To switch right after the animation, set it to 1 second; 0 loops the animation.',
 	unavailable:
 		'This firmware cannot use the animation storage area (the firmware is too large), so animations cannot be written.',
 	'load-error': 'Could not read the animation status from the controller.',
@@ -37,7 +37,14 @@ export default {
 	'clear-confirm':
 		'Delete the animation written to {{slot}}? It goes back to the built-in animation, or the static image if there is none.',
 	'upload-success': 'Written. It will show from the next boot.',
-	'upload-failed': 'Writing failed ({{step}}). Please try again.',
+	'upload-failed':
+		'Writing failed ({{step}}: {{error}}). Please try again. If it keeps failing, restart the controller and try again.',
+	'error-network': 'connection error',
+	'error-param': 'invalid request',
+	'error-unavailable': 'storage area unavailable',
+	'error-memory': 'out of memory',
+	'error-flash': 'flash write failed',
+	'error-verify': 'written data did not check out',
 	'clear-success': 'Deleted.',
 	'clear-failed': 'Deleting failed.',
 };
