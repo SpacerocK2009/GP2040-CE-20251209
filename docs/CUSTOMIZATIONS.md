@@ -25,6 +25,14 @@ custom_commit: 4bf608ffd41a5dd808882750eab3b9f34324c99d
 - 変更点: P5Generalモード検出によるOLED無効化・専用ペーシングを削除し、DisplayAddonの描画間隔を共通のDISPLAY_FRAME_INTERVAL_MSに統一。
 - 影響範囲: 全入力モードのOLEDレンダリング周期。P5General専用の保存設定はなし。
 
+## ディスプレイ
+### 入力モード別の起動アニメーション
+- 目的: 起動時のOLEDスプラッシュを、入力モードに合わせたGIFアニメーションにするため。
+- 変更点: XInput / P5General・PS5（共通） / Switch Pro / その他（任意）の4枠のGIFを、ビルド前に1ビット・XOR差分・PackBits形式へ変換してファームに埋め込み、SplashScreenで再生する。該当GIFが無いモードは従来の静止画。
+- 影響範囲: スプラッシュ有効時の起動画面のみ。OLED周期・転送量は従来どおり。
+- 関連ファイル: assets/boot-animations/*.gif, tools/bootanim/gif2bootanim.py, src/display/ui/screens/BootAnimation*.cpp, headers/display/ui/screens/BootAnimation.h, src/display/ui/screens/SplashScreen.cpp。
+- 注意点: 本家でPS5ネイティブモードが追加されたら、BootAnimation.cppの`bootAnimationIdForInputMode()`にそのcaseを足す。詳細は docs/boot-animation.md。
+
 ## LED
 ### Grid Gradientアニメーションの追加
 - 目的: 4色波形を用いた新しいグリッド型LEDアニメーションを内蔵し、ボタン/レバー/ケースの状態に応じた配色と速度を制御するため。
