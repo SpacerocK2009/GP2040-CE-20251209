@@ -219,50 +219,96 @@ app.get('/api/getGamepadOptions', (req, res) => {
 	});
 });
 
+// LED options mock modelled on the BLOODLORD controller (15 buttons x 2 LEDs,
+// 40 case LEDs) so the LED physical mapping page can be exercised locally.
+// Saved values are kept in memory, like on the device.
+const mockSavedLedOptions = {
+	physicalMapEnabled: false,
+	physicalLedCount: 0,
+	physicalMap: [],
+	caseLedInterval: 1,
+};
+
 app.get('/api/getLedOptions', (req, res) => {
 	return res.send({
-		brightnessMaximum: 255,
+		brightnessMaximum: 60,
 		brightnessSteps: 5,
-		dataPin: 22,
+		dataPin: 28,
 		ledFormat: 0,
-		ledLayout: 1,
+		ledLayout: 0,
 		ledsPerButton: 2,
 		ledButtonMap: {
-			Up: 3,
-			Down: 1,
-			Left: 0,
-			Right: 2,
-			B1: 8,
-			B2: 9,
-			B3: 4,
-			B4: 5,
-			L1: 7,
-			R1: 6,
-			L2: 11,
-			R2: 10,
+			Up: 14,
+			Down: 12,
+			Left: 13,
+			Right: 11,
+			B1: 2,
+			B2: 3,
+			B3: 9,
+			B4: 8,
+			L1: 6,
+			R1: 7,
+			L2: 5,
+			R2: 4,
 			S1: null,
 			S2: null,
-			L3: null,
-			R3: null,
+			L3: 1,
+			R3: 0,
 			A1: null,
-			A2: null,
+			A2: 10,
 		},
 		usedPins: Object.values(picoController),
-		pledType: 1,
-		pledPin1: 12,
-		pledPin2: 13,
-		pledPin3: 14,
-		pledPin4: 15,
-		pledIndex1: 12,
-		pledIndex2: 13,
-		pledIndex3: 14,
-		pledIndex4: 15,
-		pledColor: 65280,
-		caseRGBType: 0,
-		caseRGBIndex: -1,
-		caseRGBCount: 0,
+		pledType: -1,
+		pledPin1: -1,
+		pledPin2: -1,
+		pledPin3: -1,
+		pledPin4: -1,
+		pledIndex1: -1,
+		pledIndex2: -1,
+		pledIndex3: -1,
+		pledIndex4: -1,
+		pledColor: 0,
+		caseRGBType: 1,
+		caseRGBIndex: 30,
+		caseRGBCount: 40,
+		caseRGBBrightness: 0,
 		turnOffWhenSuspended: 0,
+		gridGradientColorA: 0xff8000,
+		gridGradientColorB: 0xff0000,
+		gridGradientColorC: 0x0000ff,
+		gridGradientColorD: 0x00ff00,
+		gridButtonPressColor: 0xffffff,
+		gridGradientSpeed: 1,
+		gridGradientPreset: 1,
+		gridLeverNormalColor: 0xff0000,
+		gridLeverPressColor: 0xffffff,
+		gridCaseNormalColor: 0xff0000,
+		gridCaseLeverPressColor: 0xffffff,
+		gridCaseGradient: 0,
+		gridCaseUpIndices: [42, 43, 44, 45],
+		gridCaseDownIndices: [34, 35, 36, 37],
+		gridCaseRightIndices: [30, 31, 32, 33],
+		gridCaseLeftIndices: [38, 39, 40, 41],
+		...mockSavedLedOptions,
 	});
+});
+
+app.post('/api/setLedOptions', (req, res) => {
+	console.log('/api/setLedOptions', JSON.stringify(req.body));
+	Object.assign(mockSavedLedOptions, req.body);
+	return res.send(req.body);
+});
+
+app.post('/api/setLedPhysicalMap', (req, res) => {
+	console.log('/api/setLedPhysicalMap', JSON.stringify(req.body));
+	Object.assign(mockSavedLedOptions, req.body);
+	return res.send({ success: true, ...mockSavedLedOptions });
+});
+
+app.post('/api/ledTest', (req, res) => {
+	const { map, ...rest } = req.body || {};
+	console.log('/api/ledTest', JSON.stringify(rest), map ? `map[${map.length}]` : '');
+	return res.send({ success: true, maxPixels: 256, logicalMax: 100 });
 });
 
 app.get('/api/getCustomTheme', (req, res) => {

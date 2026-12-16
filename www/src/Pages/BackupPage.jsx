@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useContext } from 'react';
 import { AppContext } from '../Contexts/AppContext';
 import { Button, Form, Col } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import merge from 'lodash/merge';
+import mergeWith from 'lodash/mergeWith';
 import cloneDeep from 'lodash/cloneDeep';
 
 import Section from '../Components/Section';
@@ -91,7 +91,13 @@ export default function BackupPage() {
 			return nextData;
 		}
 
-		return merge(cloneDeep(data), nextData);
+		// lodash merges arrays by index, which would leave the tail of a longer
+		// current list (e.g. the LED physical map) behind. Replace plain value lists.
+		return mergeWith(cloneDeep(data), nextData, (_current, next) =>
+			Array.isArray(next) && next.every((v) => v === null || typeof v !== 'object')
+				? next
+				: undefined,
+		);
 	};
 
 	const setOptionsToAPIStorage = async (options) => {

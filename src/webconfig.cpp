@@ -34,6 +34,7 @@
 #include "lwip/def.h"
 #include "lwip/mem.h"
 #include "addons/input_macro.h"
+#include "addons/neopicoleds.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -790,6 +791,8 @@ std::string getGamepadOptions()
     return serialize_json(doc);
 }
 
+static void readPhysicalMap(const DynamicJsonDocument& doc, LEDOptions& ledOptions);
+
 std::string setLedOptions()
 {
     DynamicJsonDocument doc = get_post_data();
@@ -843,6 +846,13 @@ std::string setLedOptions()
     readDoc(ledOptions.caseRGBType, doc, "caseRGBType");
     readDoc(ledOptions.caseRGBIndex, doc, "caseRGBIndex");
     readDoc(ledOptions.caseRGBCount, doc, "caseRGBCount");
+    // Older backups / pages do not send this key: keep the current value then.
+    if (doc.containsKey("caseRGBBrightness")) {
+        const int32_t level = doc["caseRGBBrightness"].as<int32_t>();
+        ledOptions.caseRGBBrightness = (level >= CASE_RGB_BRIGHTNESS_FULL && level <= CASE_RGB_BRIGHTNESS_1_12)
+            ? static_cast<CaseRGBBrightness>(level) : CASE_RGB_BRIGHTNESS_FULL;
+        ledOptions.has_caseRGBBrightness = true;
+    }
 
     readDoc(animationOptions.gridGradientColorA, doc, "gridGradientColorA");
     readDoc(animationOptions.gridGradientColorB, doc, "gridGradientColorB");
@@ -851,12 +861,17 @@ std::string setLedOptions()
     readDoc(animationOptions.gridButtonPressColor, doc, "gridButtonPressColor");
     readDoc(animationOptions.gridGradientSpeed, doc, "gridGradientSpeed");
     animationOptions.gridGradientSpeed = static_cast<GridGradientSpeed>(
-        std::clamp<int32_t>(static_cast<int32_t>(animationOptions.gridGradientSpeed), 0, 4));
+        std::clamp<int32_t>(static_cast<int32_t>(animationOptions.gridGradientSpeed), 0, 9));
     readDoc(animationOptions.gridGradientPreset, doc, "gridGradientPreset");
     readDoc(animationOptions.gridLeverNormalColor, doc, "gridLeverNormalColor");
     readDoc(animationOptions.gridLeverPressColor, doc, "gridLeverPressColor");
     readDoc(animationOptions.gridCaseNormalColor, doc, "gridCaseNormalColor");
     readDoc(animationOptions.gridCaseLeverPressColor, doc, "gridCaseLeverPressColor");
+    if (doc.containsKey("gridCaseGradient")) {
+        const int32_t mode = doc["gridCaseGradient"].as<int32_t>();
+        animationOptions.gridCaseGradient = (mode == 1 || mode == 2) ? mode : 0;
+        animationOptions.has_gridCaseGradient = true;
+    }
 
     const auto readCaseDirection = [&](int32_t *dest, pb_size_t &count, const char *key) {
         if (!doc.containsKey(key)) {
@@ -880,13 +895,111 @@ std::string setLedOptions()
     readCaseDirection(animationOptions.gridCaseRightIndices, animationOptions.gridCaseRightIndices_count, "gridCaseRightIndices");
     readCaseDirection(animationOptions.gridCaseLeftIndices, animationOptions.gridCaseLeftIndices_count, "gridCaseLeftIndices");
 
+    readPhysicalMap(doc, ledOptions);
+
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
     return serialize_json(doc);
 }
 
+// Updates only the physical LED map (used by the LED physical mapping page so
+// that saving the map can never disturb any other LED setting).
+std::string setLedPhysicalMap()
+{
+    DynamicJsonDocument doc = get_post_data();
+    LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
+    readPhysicalMap(doc, ledOptions);
+    EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+
+    DynamicJsonDocument out(JSON_OBJECT_SIZE(3));
+    out["success"] = true;
+    out["physicalMapEnabled"] = ledOptions.physicalMapEnabled;
+    out["physicalLedCount"] = ledOptions.physicalLedCount;
+    return serialize_json(out);
+}
+
+// Physical LED remap. Only touched when the keys are present so that older
+// web UIs / backups that do not know about the map leave it unchanged.
+static void readPhysicalMap(const DynamicJsonDocument& doc, LEDOptions& ledOptions)
+{
+    if (doc.containsKey("physicalMapEnabled")) {
+        ledOptions.physicalMapEnabled = doc["physicalMapEnabled"].as<bool>();
+        ledOptions.has_physicalMapEnabled = true;
+    }
+    if (doc.containsKey("physicalLedCount")) {
+        const int32_t count = doc["physicalLedCount"].as<int32_t>();
+        ledOptions.physicalLedCount = static_cast<uint32_t>(std::clamp<int32_t>(count, 0, NEOPICO_MAX_PIXELS));
+        ledOptions.has_physicalLedCount = true;
+    }
+    if (doc.containsKey("physicalMap")) {
+        JsonArrayConst arr = doc["physicalMap"].as<JsonArrayConst>();
+        pb_size_t size = 0;
+        for (JsonVariantConst value : arr) {
+            if (size >= sizeof(ledOptions.physicalMap.bytes)) {
+                break;
+            }
+            // -1 / null / anything outside the logical frame => LED stays dark
+            const int32_t logical = value.is<int32_t>() ? value.as<int32_t>() : -1;
+            ledOptions.physicalMap.bytes[size++] =
+                (logical >= 0 && logical < LOGICAL_LED_MAX) ? static_cast<uint8_t>(logical) : PHYSICAL_MAP_OFF;
+        }
+        ledOptions.physicalMap.size = size;
+        ledOptions.has_physicalMap = true;
+    }
+    if (doc.containsKey("caseLedInterval")) {
+        ledOptions.caseLedInterval = (doc["caseLedInterval"].as<int32_t>() == 2) ? 2 : 1;
+        ledOptions.has_caseLedInterval = true;
+    }
+}
+
+// Temporary LED test / identify output for mapping the physical strip.
+// Nothing is saved; the LED addon falls back to normal output on "off" or timeout.
+std::string ledTest()
+{
+    DynamicJsonDocument doc = get_post_data();
+
+    // Large (map) buffer kept off the stack.
+    static LedTestCommand command;
+    memset(&command, 0, sizeof(command));
+    memset(command.map, PHYSICAL_MAP_OFF, sizeof(command.map));
+
+    const char* modeName = doc["mode"] | "off";
+    if (strcmp(modeName, "range") == 0) command.mode = LED_TEST_RANGE;
+    else if (strcmp(modeName, "ruler") == 0) command.mode = LED_TEST_RULER;
+    else if (strcmp(modeName, "preview") == 0) command.mode = LED_TEST_PREVIEW;
+    else command.mode = LED_TEST_OFF;
+
+    const int32_t count = doc["count"] | 0;
+    command.count = static_cast<uint16_t>(std::clamp<int32_t>(count, 1, NEOPICO_MAX_PIXELS));
+    const int32_t start = doc["start"] | -1;
+    const int32_t end = doc["end"] | start;
+    command.start = static_cast<int16_t>(std::clamp<int32_t>(start, -1, NEOPICO_MAX_PIXELS - 1));
+    command.end = static_cast<int16_t>(std::clamp<int32_t>(end, -1, NEOPICO_MAX_PIXELS - 1));
+    command.color = (doc["color"] | 0xFFFFFFu) & 0xFFFFFFu;
+    const int32_t timeoutMs = doc["timeoutMs"] | LED_TEST_TIMEOUT_MS_DEFAULT;
+    command.timeoutMs = static_cast<uint32_t>(std::clamp<int32_t>(timeoutMs, 1000, LED_TEST_TIMEOUT_MS_MAX));
+
+    if (doc.containsKey("map")) {
+        JsonArrayConst arr = doc["map"].as<JsonArrayConst>();
+        uint16_t p = 0;
+        for (JsonVariantConst value : arr) {
+            if (p >= NEOPICO_MAX_PIXELS) break;
+            const int32_t logical = value.is<int32_t>() ? value.as<int32_t>() : -1;
+            command.map[p++] = (logical >= 0 && logical < LOGICAL_LED_MAX) ? static_cast<uint8_t>(logical) : PHYSICAL_MAP_OFF;
+        }
+    }
+
+    ledTestSubmit(command);
+
+    DynamicJsonDocument out(JSON_OBJECT_SIZE(4));
+    out["success"] = true;
+    out["maxPixels"] = NEOPICO_MAX_PIXELS;
+    out["logicalMax"] = LOGICAL_LED_MAX;
+    return serialize_json(out);
+}
+
 std::string getLedOptions()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
+    const size_t capacity = JSON_OBJECT_SIZE(500) + JSON_ARRAY_SIZE(NEOPICO_MAX_PIXELS);
     DynamicJsonDocument doc(capacity);
     const LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
     writeDoc(doc, "dataPin", cleanPin(ledOptions.dataPin));
@@ -939,6 +1052,7 @@ std::string getLedOptions()
     writeDoc(doc, "caseRGBType", ledOptions.caseRGBType);
     writeDoc(doc, "caseRGBIndex", ledOptions.caseRGBIndex);
     writeDoc(doc, "caseRGBCount", ledOptions.caseRGBCount);
+    writeDoc(doc, "caseRGBBrightness", static_cast<int32_t>(ledOptions.caseRGBBrightness));
 
     const AnimationOptions& animationOptions = Storage::getInstance().getAnimationOptions();
     writeDoc(doc, "gridGradientColorA", ((RGB)animationOptions.gridGradientColorA).value(LED_FORMAT_RGB));
@@ -952,6 +1066,7 @@ std::string getLedOptions()
     writeDoc(doc, "gridLeverPressColor", ((RGB)animationOptions.gridLeverPressColor).value(LED_FORMAT_RGB));
     writeDoc(doc, "gridCaseNormalColor", ((RGB)animationOptions.gridCaseNormalColor).value(LED_FORMAT_RGB));
     writeDoc(doc, "gridCaseLeverPressColor", ((RGB)animationOptions.gridCaseLeverPressColor).value(LED_FORMAT_RGB));
+    writeDoc(doc, "gridCaseGradient", animationOptions.gridCaseGradient);
 
     auto writeArray = [&](const char *key, const int32_t *src, size_t count) {
         JsonArray arr = doc.createNestedArray(key);
@@ -964,6 +1079,15 @@ std::string getLedOptions()
     writeArray("gridCaseDownIndices", animationOptions.gridCaseDownIndices, animationOptions.gridCaseDownIndices_count);
     writeArray("gridCaseRightIndices", animationOptions.gridCaseRightIndices, animationOptions.gridCaseRightIndices_count);
     writeArray("gridCaseLeftIndices", animationOptions.gridCaseLeftIndices, animationOptions.gridCaseLeftIndices_count);
+
+    writeDoc(doc, "physicalMapEnabled", ledOptions.physicalMapEnabled);
+    writeDoc(doc, "physicalLedCount", ledOptions.physicalLedCount);
+    writeDoc(doc, "caseLedInterval", ledOptions.caseLedInterval);
+    JsonArray physicalMapArray = doc.createNestedArray("physicalMap");
+    for (pb_size_t i = 0; i < ledOptions.physicalMap.size; i++) {
+        const uint8_t logical = ledOptions.physicalMap.bytes[i];
+        physicalMapArray.add(logical < LOGICAL_LED_MAX ? static_cast<int32_t>(logical) : -1);
+    }
 
     return serialize_json(doc);
 }
@@ -2665,6 +2789,8 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setPreviewDisplayOptions", setPreviewDisplayOptions },
     { "/api/setGamepadOptions", setGamepadOptions },
     { "/api/setLedOptions", setLedOptions },
+    { "/api/ledTest", ledTest },
+    { "/api/setLedPhysicalMap", setLedPhysicalMap },
     { "/api/setCustomTheme", setCustomTheme },
     { "/api/getCustomTheme", getCustomTheme },
     { "/api/setPinMappings", setPinMappings },

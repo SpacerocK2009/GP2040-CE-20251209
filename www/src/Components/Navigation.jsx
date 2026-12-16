@@ -91,6 +91,13 @@ const Navigation = () => {
 						<NavDropdown.Item
 							as={NavLink}
 							eventKey={eventKey++}
+							to="/led-physical-map"
+						>
+							{t('Navigation:led-physical-map-label')}
+						</NavDropdown.Item>
+						<NavDropdown.Item
+							as={NavLink}
+							eventKey={eventKey++}
 							to="/custom-theme"
 						>
 							{t('Navigation:custom-theme-label')}

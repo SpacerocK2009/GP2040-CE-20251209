@@ -16,6 +16,8 @@
 #include "enums.h"
 #include "helper.h"
 
+#include "hardware/sync.h"
+
 #define FRAME_MAX 100
 #define AL_ROW	5
 #define AL_COL	8
@@ -251,6 +253,33 @@ PLEDAnimationState getSwitchProAnimationNEOPICO(uint16_t ledState)
     return animationState;
 }
 
+// ---------------------------------------------------------------------------
+// LED test channel (Core0 web server -> Core1 LED addon).
+// Single writer; a sequence counter (odd while writing) lets the reader detect
+// and skip torn copies without locking.
+// ---------------------------------------------------------------------------
+namespace {
+struct LedTestShared {
+    volatile uint32_t seq;
+    LedTestCommand command;
+};
+LedTestShared ledTestShared = {};
+
+inline uint32_t ledTestColor(uint32_t rgb, LEDFormat format, float brightness) {
+    RGB color(static_cast<uint8_t>((rgb >> 16) & 0xFF), static_cast<uint8_t>((rgb >> 8) & 0xFF), static_cast<uint8_t>(rgb & 0xFF));
+    return color.value(format, brightness);
+}
+} // namespace
+
+void ledTestSubmit(const LedTestCommand& command) {
+    const uint32_t seq = ledTestShared.seq;
+    ledTestShared.seq = seq + 1;
+    __dmb();
+    memcpy(&ledTestShared.command, &command, sizeof(LedTestCommand));
+    __dmb();
+    ledTestShared.seq = seq + 2;
+}
+
 bool NeoPicoLEDAddon::available() {
     const LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
     return isValidPin(ledOptions.dataPin);
@@ -270,9 +299,12 @@ void NeoPicoLEDAddon::setup() {
     }
 
 	// Setup our LED matrix
-    uint8_t buttonCount = setupButtonPositions();
-    vector<vector<Pixel>> pixels = createLEDLayout(static_cast<ButtonLayout>(ledOptions.ledLayout), ledOptions.ledsPerButton, buttonCount);
-    matrix.setup(pixels, ledOptions.ledsPerButton);
+    // ledsPerButton is clamped so a corrupt value can neither produce empty pixels
+    // (button press handling reads positions[0]) nor exceed the logical frame.
+    const uint8_t ledsPerButton = static_cast<uint8_t>(std::clamp<uint32_t>(ledOptions.ledsPerButton, 1, LOGICAL_LED_MAX));
+    uint8_t buttonSlotCount = setupButtonPositions();
+    vector<vector<Pixel>> pixels = createLEDLayout(static_cast<ButtonLayout>(ledOptions.ledLayout), ledsPerButton, buttonSlotCount);
+    matrix.setup(pixels, ledsPerButton);
     ledCount = matrix.getLedCount();
 	buttonLedCount = ledCount; // used in linkage
 
@@ -290,8 +322,19 @@ void NeoPicoLEDAddon::setup() {
         ledCount += (int)ledOptions.caseRGBCount;
     }
 
+	// Every effect renders into a LOGICAL_LED_MAX sized frame; anything beyond it
+	// was never rendered (and used to be read out of bounds by NeoPico::Show).
+	if (ledCount > LOGICAL_LED_MAX)
+		ledCount = LOGICAL_LED_MAX;
+	if (ledCount < 0)
+		ledCount = 0;
+
+	memset(frame, 0, sizeof(frame));
+	setupPhysicalMap(ledOptions);
+
 	// Setup NeoPico ws2812 PIO
-	neopico.Setup(ledOptions.dataPin, ledCount, static_cast<LEDFormat>(ledOptions.ledFormat), pio0, 0);
+	const int outputLedCount = physicalMapActive ? physicalLedCount : ledCount;
+	neopico.Setup(ledOptions.dataPin, outputLedCount, static_cast<LEDFormat>(ledOptions.ledFormat), pio0, 0);
 	neopico.Off(); // turn off everything
 
 	// Rewrite this
@@ -326,10 +369,181 @@ void NeoPicoLEDAddon::setup() {
 	chaseLightIndex = ledOptions.caseRGBIndex;
 	chaseLightMaxIndexPos = ledCount;
 
-	multipleOfButtonLedsCount = (ledOptions.caseRGBCount) / (buttonLedCount);
-	remainderOfButtonLedsCount = (ledOptions.caseRGBCount) % (buttonLedCount);
+	// Linkage copies button LEDs onto the case LEDs; keep it inside the logical frame
+	// and avoid a division by zero when no button LED is mapped.
+	uint32_t linkageCount = 0;
+	if (ledOptions.caseRGBIndex >= 0 && ledOptions.caseRGBIndex < LOGICAL_LED_MAX) {
+		linkageCount = std::min<uint32_t>(ledOptions.caseRGBCount, LOGICAL_LED_MAX - ledOptions.caseRGBIndex);
+	}
+	if (buttonLedCount > 0) {
+		multipleOfButtonLedsCount = linkageCount / buttonLedCount;
+		remainderOfButtonLedsCount = linkageCount % buttonLedCount;
+	} else {
+		multipleOfButtonLedsCount = 0;
+		remainderOfButtonLedsCount = 0;
+	}
 
     alLinkageStartIndex = ledOptions.caseRGBIndex;
+}
+
+void NeoPicoLEDAddon::setupPhysicalMap(const LEDOptions& ledOptions) {
+	// Normalise the stored map so that process() never has to range-check
+	// anything other than the logical index it reads.
+	physicalLedCount = static_cast<uint16_t>(std::min<uint32_t>(ledOptions.physicalLedCount, NEOPICO_MAX_PIXELS));
+	physicalMapActive = ledOptions.physicalMapEnabled && physicalLedCount > 0;
+
+	memset(physicalMap, PHYSICAL_MAP_OFF, sizeof(physicalMap));
+	memset(physicalFrame, 0, sizeof(physicalFrame));
+
+	if (!physicalMapActive)
+		return;
+
+	const uint16_t storedCount = std::min<uint16_t>(ledOptions.physicalMap.size, physicalLedCount);
+	for (uint16_t p = 0; p < storedCount; p++) {
+		const uint8_t logical = ledOptions.physicalMap.bytes[p];
+		physicalMap[p] = (logical < LOGICAL_LED_MAX) ? logical : PHYSICAL_MAP_OFF;
+	}
+
+	// Light only every other case LED. The stored map stays complete, so the
+	// setting can be switched back without editing the map.
+	if (ledOptions.caseLedInterval == 2 && ledOptions.caseRGBIndex >= 0 && ledOptions.caseRGBIndex < LOGICAL_LED_MAX) {
+		const uint32_t caseStart = ledOptions.caseRGBIndex;
+		const uint32_t caseEnd = caseStart + std::min<uint32_t>(ledOptions.caseRGBCount, LOGICAL_LED_MAX - caseStart);
+		bool light = true;
+		for (uint16_t p = 0; p < physicalLedCount; p++) {
+			if (physicalMap[p] < caseStart || physicalMap[p] >= caseEnd) // includes PHYSICAL_MAP_OFF
+				continue;
+			if (!light)
+				physicalMap[p] = PHYSICAL_MAP_OFF;
+			light = !light;
+		}
+	}
+}
+
+// Dims only the case LEDs. Runs on the finished logical frame, which is fully
+// rewritten every tick, so the scaling never accumulates.
+void NeoPicoLEDAddon::applyCaseBrightness(const LEDOptions& ledOptions) {
+	static const struct { uint8_t num; uint8_t den; } scales[] = {
+		{1, 1}, {3, 4}, {1, 2}, {1, 4}, {1, 6}, {1, 8}, {1, 10}, {1, 12}
+	};
+
+	const uint32_t level = static_cast<uint32_t>(ledOptions.caseRGBBrightness);
+	if (level == 0 || level >= sizeof(scales) / sizeof(scales[0]))
+		return; // full brightness, or an invalid stored value
+
+	const int32_t start = ledOptions.caseRGBIndex;
+	if (start < 0 || start >= LOGICAL_LED_MAX)
+		return;
+
+	const uint32_t num = scales[level].num;
+	const uint32_t den = scales[level].den;
+	const uint32_t end = start + std::min<uint32_t>(ledOptions.caseRGBCount, LOGICAL_LED_MAX - start);
+	for (uint32_t i = start; i < end; i++) {
+		const uint32_t color = frame[i];
+		uint32_t scaled = 0;
+		// Per channel (any LED format). Round up so a lit channel never turns off.
+		for (uint32_t shift = 0; shift < 32; shift += 8) {
+			const uint32_t channel = (color >> shift) & 0xFF;
+			scaled |= ((channel * num + den - 1) / den) << shift;
+		}
+		frame[i] = scaled;
+	}
+}
+
+void NeoPicoLEDAddon::outputFrame() {
+	if (physicalMapActive) {
+		for (uint16_t p = 0; p < physicalLedCount; p++) {
+			const uint8_t logical = physicalMap[p];
+			physicalFrame[p] = (logical == PHYSICAL_MAP_OFF) ? 0 : frame[logical];
+		}
+		neopico.SetFrame(physicalFrame, physicalLedCount);
+	} else {
+		neopico.SetFrame(frame, ledCount);
+	}
+	neopico.Show();
+}
+
+bool NeoPicoLEDAddon::pollLedTest() {
+	const uint32_t seq = ledTestShared.seq;
+	if ((seq & 1u) == 0 && seq != ledTestSeqSeen) {
+		__dmb();
+		memcpy(&ledTestIncoming, &ledTestShared.command, sizeof(LedTestCommand));
+		__dmb();
+		if (ledTestShared.seq == seq) {
+			ledTestSeqSeen = seq;
+			if (ledTestIncoming.mode == LED_TEST_OFF ||
+				ledTestIncoming.mode > LED_TEST_PREVIEW) {
+				if (ledTestActive)
+					endLedTest();
+			} else {
+				ledTest = ledTestIncoming;
+				ledTest.count = std::clamp<uint16_t>(ledTest.count, 1, NEOPICO_MAX_PIXELS);
+				ledTest.timeoutMs = std::clamp<uint32_t>(ledTest.timeoutMs, 1000, LED_TEST_TIMEOUT_MS_MAX);
+				for (uint16_t p = 0; p < NEOPICO_MAX_PIXELS; p++) {
+					if (ledTest.map[p] >= LOGICAL_LED_MAX)
+						ledTest.map[p] = PHYSICAL_MAP_OFF;
+				}
+				ledTestActive = true;
+				ledTestExpiry = make_timeout_time_ms(ledTest.timeoutMs);
+			}
+		}
+	}
+
+	if (ledTestActive && time_reached(ledTestExpiry))
+		endLedTest();
+
+	return ledTestActive;
+}
+
+void NeoPicoLEDAddon::renderLedTest() {
+	const uint16_t count = ledTest.count;
+	if (neopico.GetPixelCount() != count)
+		neopico.SetPixelCount(count);
+	ledTestDrivenCount = std::max(ledTestDrivenCount, count);
+
+	const LEDFormat format = neopico.GetFormat();
+	const uint32_t testColor = ledTestColor(ledTest.color, format, LED_TEST_BRIGHTNESS);
+	const uint32_t rulerTen = ledTestColor(0xFF0000, format, LED_TEST_BRIGHTNESS);
+	const uint32_t rulerFive = ledTestColor(0x00FF00, format, LED_TEST_BRIGHTNESS);
+	const uint32_t rulerOther = ledTestColor(0xFFFFFF, format, 0.03f);
+
+	for (uint16_t p = 0; p < count; p++) {
+		const bool inRange = ledTest.start >= 0 && p >= ledTest.start && p <= ledTest.end;
+		uint32_t value = 0;
+		switch (ledTest.mode) {
+			case LED_TEST_RANGE:
+				value = inRange ? testColor : 0;
+				break;
+			case LED_TEST_RULER:
+				value = (p % 10 == 0) ? rulerTen : ((p % 5 == 0) ? rulerFive : rulerOther);
+				break;
+			case LED_TEST_PREVIEW:
+				if (inRange) {
+					value = testColor;
+				} else {
+					const uint8_t logical = ledTest.map[p];
+					value = (logical == PHYSICAL_MAP_OFF) ? 0 : frame[logical];
+				}
+				break;
+			default:
+				break;
+		}
+		physicalFrame[p] = value;
+	}
+
+	neopico.SetFrame(physicalFrame, count);
+	neopico.Show();
+}
+
+void NeoPicoLEDAddon::endLedTest() {
+	ledTestActive = false;
+	const int normalCount = physicalMapActive ? physicalLedCount : ledCount;
+	// WS2812 LEDs latch their last colour: blank everything the test touched
+	// before going back to the normal (possibly shorter) chain length.
+	neopico.SetPixelCount(std::max<int>(ledTestDrivenCount, normalCount));
+	neopico.Off();
+	neopico.SetPixelCount(normalCount);
+	ledTestDrivenCount = 0;
 }
 
 void NeoPicoLEDAddon::ambientLightCustom() {
@@ -617,6 +831,7 @@ void NeoPicoLEDAddon::process() {
 
     // Case RGB LEDs for a single static color go here
     if ( ledOptions.caseRGBIndex >= 0 &&
+            ledOptions.caseRGBIndex < LOGICAL_LED_MAX &&
             ledOptions.caseRGBCount > 0 ) {
             if (static_cast<AnimationEffects>(animationOptions.baseAnimationIndex) != AnimationEffects::EFFECT_GRID_GRADIENT) {
                     ambientHotkeys(gamepad);
@@ -628,15 +843,19 @@ void NeoPicoLEDAddon::process() {
             }
     }
 
-    neopico.SetFrame(frame);
-    neopico.Show();
+    applyCaseBrightness(ledOptions);
+
+    if (pollLedTest())
+        renderLedTest();
+    else
+        outputFrame();
     this->nextRunTime = make_timeout_time_ms(intervalMS);
 }
 
 std::vector<uint8_t> * NeoPicoLEDAddon::getLEDPositions(string button, std::vector<std::vector<uint8_t>> *positions)
 {
     int buttonPosition = buttonPositions[button];
-    if (buttonPosition < 0)
+    if (buttonPosition < 0 || static_cast<size_t>(buttonPosition) >= positions->size())
         return &EMPTY_VECTOR;
     else
         return &positions->at(buttonPosition);
@@ -906,14 +1125,25 @@ uint8_t NeoPicoLEDAddon::setupButtonPositions()
     buttonPositions.emplace(BUTTON_LABEL_A1, ledOptions.indexA1);
     buttonPositions.emplace(BUTTON_LABEL_A2, ledOptions.indexA2);
 
-    uint8_t buttonCount = 0;
-    for (auto const& buttonPosition : buttonPositions)
+    // Button slot k owns logical LEDs [k * ledsPerButton, (k + 1) * ledsPerButton).
+    // Slots are sized by the highest configured index (not by the number of mapped
+    // buttons) so that gaps in ledButtonMap cannot index past the position table.
+    // Slots that would not fit into the logical frame are treated as unmapped.
+    const uint32_t ledsPerButton = std::clamp<uint32_t>(ledOptions.ledsPerButton, 1, LOGICAL_LED_MAX);
+    const int maxSlots = static_cast<int>(LOGICAL_LED_MAX / ledsPerButton);
+
+    int slotCount = 0;
+    for (auto& buttonPosition : buttonPositions)
     {
-        if (buttonPosition.second > -1)
-            buttonCount++;
+        if (buttonPosition.second < 0 || buttonPosition.second >= maxSlots)
+        {
+            buttonPosition.second = -1;
+            continue;
+        }
+        slotCount = std::max(slotCount, buttonPosition.second + 1);
     }
 
-    return buttonCount;
+    return static_cast<uint8_t>(slotCount);
 }
 
 GamepadHotkey NeoPicoLEDAddon::animationHotkeys(Gamepad *gamepad)

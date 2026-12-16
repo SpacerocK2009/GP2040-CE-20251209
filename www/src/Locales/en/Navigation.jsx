@@ -7,6 +7,7 @@ export default {
 	'docs-label': 'Documentation',
 	'github-label': 'GitHub',
 	'home-label': 'Home',
+	'led-physical-map-label': 'LED Physical Mapping',
 	'led-config-label': 'LED Configuration',
 	'links-label': 'Links',
 	'macro-label': 'Macros Configuration',

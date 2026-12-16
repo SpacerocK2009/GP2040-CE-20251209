@@ -252,6 +252,42 @@
 #define AMBIENT_STATIC_COLOR ANIMATION_COLOR_PURPLE
 #endif
 
+// Size of the logical LED frame every animation renders into.
+#define LOGICAL_LED_MAX 100
+
+// physicalMap value that keeps a physical LED dark.
+#define PHYSICAL_MAP_OFF 0xFF
+
+// ---------------------------------------------------------------------------
+// LED test / identify mode (web configurator only, never persisted).
+// The web server (Core0) posts a command, the LED addon (Core1) renders it
+// instead of the normal output until it is cancelled or times out.
+// ---------------------------------------------------------------------------
+enum LedTestMode : uint8_t {
+    LED_TEST_OFF = 0,
+    LED_TEST_RANGE = 1,    // light physical [start, end] in `color`, everything else dark
+    LED_TEST_RULER = 2,    // every 10th LED red, every 5th green, others dim white
+    LED_TEST_PREVIEW = 3,  // normal animation through an unsaved physical map (+ optional highlight)
+};
+
+#define LED_TEST_TIMEOUT_MS_DEFAULT 15000
+#define LED_TEST_TIMEOUT_MS_MAX 60000
+// Test colours are scaled to this fraction of full intensity (USB power budget).
+#define LED_TEST_BRIGHTNESS 0.15f
+
+struct LedTestCommand {
+    LedTestMode mode;
+    uint16_t count;          // physical LEDs to drive (1..NEOPICO_MAX_PIXELS)
+    int16_t start;           // RANGE: first physical LED / PREVIEW: highlight start (-1 = none)
+    int16_t end;             // inclusive
+    uint32_t color;          // 0xRRGGBB
+    uint32_t timeoutMs;      // test ends automatically after this much time without a new command
+    uint8_t map[NEOPICO_MAX_PIXELS]; // PREVIEW: logical index per physical LED, PHYSICAL_MAP_OFF = dark
+};
+
+// Called from the web server. Thread-safe with respect to the LED addon.
+void ledTestSubmit(const LedTestCommand& command);
+
 // Neo Pixel needs to tie into PlayerLEDS led Levels
 class NeoPicoPlayerLEDs : public PlayerLEDs
 {
@@ -283,6 +319,20 @@ private:
     std::vector<std::vector<Pixel>> generatedLEDWasdFBM(std::vector<std::vector<uint8_t>> *positions);
     std::vector<std::vector<Pixel>> createLEDLayout(ButtonLayout layout, uint8_t ledsPerPixel, uint8_t ledButtonCount);
     uint8_t setupButtonPositions();
+    void setupPhysicalMap(const LEDOptions& ledOptions);
+    void applyCaseBrightness(const LEDOptions& ledOptions);
+    void outputFrame();
+    bool pollLedTest();
+    void renderLedTest();
+    void endLedTest();
+
+    // LED test state (Core1 copy of the last accepted command)
+    LedTestCommand ledTest;
+    LedTestCommand ledTestIncoming; // scratch copy (kept off the small Core1 stack)
+    bool ledTestActive = false;
+    uint32_t ledTestSeqSeen = 0;
+    absolute_time_t ledTestExpiry;
+    uint16_t ledTestDrivenCount = 0; // largest pixel count driven during the test
     GamepadHotkey animationHotkeys(Gamepad *gamepad);
     void ambientHotkeys(Gamepad *gamepad);
     void ambientLightCustom();
@@ -298,7 +348,13 @@ private:
     std::map<std::string, int> buttonPositions;
     PLEDType ledType;
     GamepadHotkey lastAmbientAction;
-    uint32_t frame[100];
+    uint32_t frame[LOGICAL_LED_MAX];      // logical frame (all effects render here)
+
+    // Physical LED remap (see LEDOptions.physicalMap*)
+    bool physicalMapActive = false;
+    uint16_t physicalLedCount = 0;
+    uint8_t physicalMap[NEOPICO_MAX_PIXELS];
+    uint32_t physicalFrame[NEOPICO_MAX_PIXELS];
 
     // Ambient neopico leds
 	float alBrightnessBreathX;

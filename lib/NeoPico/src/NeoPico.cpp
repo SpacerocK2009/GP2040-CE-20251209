@@ -37,6 +37,8 @@ void NeoPico::PutPixel(uint32_t pixelData) {
 void NeoPico::Setup(int ledPin, int inNumPixels, LEDFormat inFormat, PIO inPio, int inState){
   format = inFormat;
   pio = inPio;
+  if (inNumPixels < 0) inNumPixels = 0;
+  if (inNumPixels > NEOPICO_MAX_PIXELS) inNumPixels = NEOPICO_MAX_PIXELS;
   numPixels = inNumPixels;
   stateMachine = inState;
   uint offset = pio_add_program(pio, &ws2812_program);
@@ -45,12 +47,21 @@ void NeoPico::Setup(int ledPin, int inNumPixels, LEDFormat inFormat, PIO inPio, 
   this->Clear();
 }
 
+void NeoPico::SetPixelCount(int count) {
+  if (count < 0) count = 0;
+  if (count > NEOPICO_MAX_PIXELS) count = NEOPICO_MAX_PIXELS;
+  numPixels = count;
+}
+
 void NeoPico::Clear() {
   memset(frame, 0, sizeof(frame));
 }
 
-void NeoPico::SetFrame(uint32_t * newFrame) {
-  memcpy(frame, newFrame, sizeof(frame));
+void NeoPico::SetFrame(const uint32_t * newFrame, int count) {
+  if (newFrame == nullptr || count < 0) count = 0;
+  if (count > numPixels) count = numPixels;
+  if (count > 0) memcpy(frame, newFrame, sizeof(uint32_t) * count);
+  if (count < NEOPICO_MAX_PIXELS) memset(frame + count, 0, sizeof(uint32_t) * (NEOPICO_MAX_PIXELS - count));
 }
 
 void NeoPico::Show() {

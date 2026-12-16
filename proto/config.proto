@@ -317,6 +317,23 @@ message LEDOptions
     optional int32 caseRGBIndex = 37;
     optional uint32 caseRGBColor = 38 [deprecated = true];
     optional uint32 caseRGBCount = 39;
+
+    // Physical LED remap (BLOODLORD). When enabled, the rendered logical frame
+    // (button/lever/case LEDs, indices 0..99) is copied onto a physical strip of
+    // physicalLedCount LEDs. physicalMap[p] is the logical index shown on physical
+    // LED p; 0xFF (or any out-of-range value) keeps that physical LED dark.
+    // Disabled (default) keeps the legacy behaviour: physical index == logical index.
+    optional bool physicalMapEnabled = 40;
+    optional uint32 physicalLedCount = 41;
+    optional bytes physicalMap = 42 [(nanopb).max_size = 256];
+
+    // Extra dimming applied only to the case LEDs
+    // [caseRGBIndex, caseRGBIndex + caseRGBCount); buttons and lever are unaffected.
+    optional CaseRGBBrightness caseRGBBrightness = 43;
+
+    // Physical map only: 1 = light every mapped case LED, 2 = light every other
+    // one (counted along the strip, dark gap LEDs not counted).
+    optional uint32 caseLedInterval = 44;
 };
 
 // This has to be kept in sync with AnimationOptions in animationstation.hpp
@@ -387,11 +404,15 @@ message AnimationOptions
     optional uint32 gridButtonPressColor = 61;
     optional GridGradientSpeed gridGradientSpeed = 62;
     optional uint32 gridGradientPreset = 71;
+    // Case LEDs that belong to no lever direction: 0 = gridCaseNormalColor,
+    // 1 = same moving gradient as the buttons, 2 = same, flowing the other way.
+    optional uint32 gridCaseGradient = 72;
     optional uint32 gridLeverNormalColor = 63;
     optional uint32 gridLeverPressColor = 64;
     optional uint32 gridCaseNormalColor = 65;
     optional uint32 gridCaseLeverPressColor = 66;
-    // Case LED indices are offsets relative to caseRGBIndex and are clamped at runtime.
+    // Case LED indices are absolute logical LED indices; only values inside
+    // [caseRGBIndex, caseRGBIndex + caseRGBCount) are used at runtime.
     repeated int32 gridCaseUpIndices = 67 [(nanopb).max_count = 4];
     repeated int32 gridCaseDownIndices = 68 [(nanopb).max_count = 4];
     repeated int32 gridCaseRightIndices = 69 [(nanopb).max_count = 4];

@@ -543,6 +543,10 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.ledOptions, caseRGBType, CASE_RGB_TYPE);
     INIT_UNSET_PROPERTY(config.ledOptions, caseRGBIndex, CASE_RGB_INDEX);
     INIT_UNSET_PROPERTY(config.ledOptions, caseRGBCount, CASE_RGB_COUNT);
+    INIT_UNSET_PROPERTY(config.ledOptions, physicalMapEnabled, false);
+    INIT_UNSET_PROPERTY(config.ledOptions, physicalLedCount, 0);
+    INIT_UNSET_PROPERTY(config.ledOptions, caseRGBBrightness, CASE_RGB_BRIGHTNESS_FULL);
+    INIT_UNSET_PROPERTY(config.ledOptions, caseLedInterval, 1);
 
     // animationOptions
     INIT_UNSET_PROPERTY(config.animationOptions, baseAnimationIndex, LEDS_BASE_ANIMATION_INDEX);
@@ -612,6 +616,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.animationOptions, gridLeverPressColor, GRID_GRADIENT_LEVER_PRESS);
     INIT_UNSET_PROPERTY(config.animationOptions, gridCaseNormalColor, GRID_GRADIENT_CASE_NORMAL);
     INIT_UNSET_PROPERTY(config.animationOptions, gridCaseLeverPressColor, GRID_GRADIENT_CASE_PRESS);
+    INIT_UNSET_PROPERTY(config.animationOptions, gridCaseGradient, 0);
 
     if (!config.animationOptions.gridCaseUpIndices_count)
         config.animationOptions.gridCaseUpIndices_count = 0;
