@@ -385,10 +385,20 @@ app.get('/api/getAnimationProtoOptions', (req, res) => {
 			idletimeout: 0,
 			baseProfileIndex: 0,
 			customColors: [255],
+			gridGradient: {
+				colorA: 0xff8000,
+				colorB: 0xff0000,
+				colorC: 0x0000ff,
+				colorD: 0x00ff00,
+				preset: 1,
+				caseMode: 1,
+				caseLeverLinked: 1,
+				caseLeverPressColor: 0xffffff,
+			},
 			profiles: [
 				{
 					bEnabled: 1,
-					baseNonPressedEffect: 1,
+					baseNonPressedEffect: 100,
 					basePressedEffect: 0,
 					buttonPressHoldTimeInMs: 500,
 					buttonPressFadeOutTimeInMs: 500,
@@ -634,6 +644,7 @@ app.get('/api/getLedOptions', (req, res) => {
 		ledFormat: 0,
 		turnOffWhenSuspended: 0,
 		brightnessMaximum: 50,
+		caseBrightness: 2,
 		pledType: 1,
 		pledPin1: 12,
 		pledPin2: 13,
@@ -830,6 +841,8 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		outer_deadzone2: 95,
 		auto_calibrate: 0,
 		auto_calibrate2: 0,
+		led_noise_hold: 0,
+		led_noise_hold2: 0,
 		analog_smoothing: 0,
 		analog_smoothing2: 0,
 		smoothing_factor: 5,
@@ -1554,6 +1567,10 @@ app.get('/api/abortGetHeldPins', async (req, res) => {
 	return res.send();
 });
 
+app.post('/api/setLedTest', (req, res) => {
+	return res.send({ success: true });
+});
+
 app.post('/api/getHETriggerVoltage', (req, res) => {
 	return res.send({
 		voltage: 0.0,
@@ -1594,6 +1611,99 @@ app.get('/api/getBootModeOptions', (req, res) => {
 			},
 		],
 	});
+});
+
+// ---- Boot animations (mirrors BootAnimationStore.cpp) ----
+const BOOT_ANIMATION_MAX_BYTES = 61440;
+const BOOT_ANIMATION_CHUNK = 4096;
+const bootAnimationBuiltin = Array(4).fill({ frames: 70, totalMs: 2800 });
+const bootAnimationSlots = [0, 1, 2, 3].map(() => ({ data: Buffer.alloc(0), stored: null }));
+
+const bootCrc32 = (buf) => {
+	let crc = 0xffffffff;
+	for (const byte of buf) {
+		crc ^= byte;
+		for (let k = 0; k < 8; k++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+};
+
+const bootSlot = (req) => {
+	const slot = req.body?.slot;
+	return Number.isInteger(slot) && slot >= 0 && slot < 4 ? bootAnimationSlots[slot] : null;
+};
+
+app.get('/api/getBootAnimations', (req, res) => {
+	res.send({
+		available: true,
+		maxBytes: BOOT_ANIMATION_MAX_BYTES,
+		chunkBytes: BOOT_ANIMATION_CHUNK,
+		maxFrames: 255,
+		slots: bootAnimationSlots.map((s, i) => ({
+			...(s.stored ? { stored: s.stored } : {}),
+			...(bootAnimationBuiltin[i] ? { builtin: bootAnimationBuiltin[i] } : {}),
+		})),
+	});
+});
+
+app.post('/api/setBootAnimationBegin', (req, res) => {
+	const slot = bootSlot(req);
+	if (slot) {
+		slot.stored = null;
+		slot.data = Buffer.alloc(0);
+	}
+	res.send(slot ? { success: true } : { success: false, error: 'param' });
+});
+
+app.post('/api/setBootAnimationChunk', (req, res) => {
+	const slot = bootSlot(req);
+	const { offset, data } = req.body ?? {};
+	const bytes = typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.alloc(0);
+	const ok =
+		slot &&
+		Number.isInteger(offset) &&
+		offset % BOOT_ANIMATION_CHUNK === 0 &&
+		bytes.length > 0 &&
+		bytes.length <= BOOT_ANIMATION_CHUNK &&
+		offset + bytes.length <= BOOT_ANIMATION_MAX_BYTES;
+	if (ok) {
+		const next = Buffer.alloc(Math.max(slot.data.length, offset + bytes.length));
+		slot.data.copy(next);
+		bytes.copy(next, offset);
+		slot.data = next;
+	}
+	res.send(ok ? { success: true } : { success: false, error: 'param' });
+});
+
+app.post('/api/setBootAnimationCommit', (req, res) => {
+	const slot = bootSlot(req);
+	const { length, crc32, name } = req.body ?? {};
+	if (!slot || !Number.isInteger(length) || length <= 0 || length > slot.data.length) {
+		return res.send({ success: false, error: 'verify' });
+	}
+	const data = slot.data.subarray(0, length);
+	if (bootCrc32(data) !== crc32) return res.send({ success: false, error: 'verify' });
+	let offset = 0;
+	let frames = 0;
+	let totalMs = 0;
+	while (offset + 4 <= length) {
+		const delay = data.readUInt16LE(offset);
+		const size = data.readUInt16LE(offset + 2);
+		if (!delay || !size) return res.send({ success: false, error: 'verify' });
+		offset += 4 + size;
+		frames++;
+		totalMs += delay;
+	}
+	if (offset !== length || frames === 0 || frames > 255) return res.send({ success: false, error: 'verify' });
+	slot.stored = { frames, totalMs, bytes: length, name: String(name ?? '').slice(0, 39) };
+	console.log('/api/setBootAnimationCommit', req.body.slot, slot.stored);
+	return res.send({ success: true });
+});
+
+app.post('/api/setBootAnimationClear', (req, res) => {
+	const slot = bootSlot(req);
+	if (slot) slot.stored = null;
+	res.send(slot ? { success: true } : { success: false, error: 'param' });
 });
 
 app.post('/api/*', (req, res) => {

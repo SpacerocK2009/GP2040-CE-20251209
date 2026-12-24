@@ -121,6 +121,14 @@ export const analogScheme = {
 		.number()
 		.label('Auto Calibration')
 		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
+	led_noise_hold: yup
+		.number()
+		.label('LED Noise Hold')
+		.validateRangeWhenValue('AnalogInputEnabled', 0, 20),
+	led_noise_hold2: yup
+		.number()
+		.label('LED Noise Hold 2')
+		.validateRangeWhenValue('AnalogInputEnabled', 0, 20),
 	analog_smoothing: yup
 		.number()
 		.label('Analog Smoothing')
@@ -205,6 +213,8 @@ export const analogState = {
 	outer_deadzone2: 95,
 	auto_calibrate: 0,
 	auto_calibrate2: 0,
+	led_noise_hold: 0,
+	led_noise_hold2: 0,
 	joystickCenterX: 0,
 	joystickCenterY: 0,
 	joystickCenterX2: 0,
@@ -564,6 +574,19 @@ const Analog = ({
 									min={Math.min(Number(values.inner_deadzone) + 1, 100)}
 									max={100}
 								/>
+								<FormControl
+									type="number"
+									label={t('AddonsConfig:led-noise-hold')}
+									name="led_noise_hold"
+									className="form-control-sm"
+									groupClassName="col-sm-3 mb-3"
+									value={values.led_noise_hold}
+									error={errors.led_noise_hold}
+									isInvalid={Boolean(errors.led_noise_hold)}
+									onChange={handleChange}
+									min={0}
+									max={20}
+								/>
 							</Row>
 							<Row className="mb-3">
 								<FormCheck
@@ -773,6 +796,19 @@ const Analog = ({
 									onChange={handleChange}
 									min={Math.min(Number(values.inner_deadzone2) + 1, 100)}
 									max={100}
+								/>
+								<FormControl
+									type="number"
+									label={t('AddonsConfig:led-noise-hold')}
+									name="led_noise_hold2"
+									className="form-control-sm"
+									groupClassName="col-sm-3 mb-3"
+									value={values.led_noise_hold2}
+									error={errors.led_noise_hold2}
+									isInvalid={Boolean(errors.led_noise_hold2)}
+									onChange={handleChange}
+									min={0}
+									max={20}
 								/>
 							</Row>
 							<Row className="mb-3">

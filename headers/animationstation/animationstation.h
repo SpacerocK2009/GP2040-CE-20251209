@@ -102,6 +102,10 @@ public:
   void SetTestMode(AnimationStationTestMode TestType, const AnimationProfile* TestProfile, uint8_t overrideBrightness, uint8_t overrideMaxBrightness);
   void SetTestPinState(int PinOrNonButtonIndex, bool IsNonButtonLight, LightInputSource InputSource = LightInputSource::LightInputSource_GPIO);
   void SetTestCustomColor(uint32_t CustomColorIndex, RGB Color);
+  void SetTestGridGradient(const GridGradientOptions& Options);
+  // The saved options, or the unsaved ones while the web configurator previews a profile
+  const GridGradientOptions& GetGridGradientOptions();
+  void SetTestCaseBrightness(uint32_t Level);
   LightCluster* GetTestLights();
   void SetTestLights(uint32_t LightCount, LEDFormat Format);
   void ClearTestMode();
@@ -145,6 +149,9 @@ private:
 
   bool IncreaseProfile();
   bool DecreaseProfile();
+  bool BaseAnimationDrawsPresses();
+  uint32_t GetCaseBrightness();
+  void ApplyCaseBrightness(uint32_t *frameValue);
 
   uint8_t brightnessMax; //0-255
   uint8_t brightnessStepValue; //0-10
@@ -185,6 +192,13 @@ private:
   int TestModePinOrNonButtonIndex;
   bool TestModeLightIsNonButton;
   LightInputSource TestModeInputSource;
+
+  //Unsaved grid gradient settings for the preview
+  GridGradientOptions testGridGradient = GridGradientOptions_init_zero;
+  bool bTestGridGradientActive = false;
+
+  //Unsaved case brightness for the preview
+  uint32_t testCaseBrightness = 0;
 
   //Unsaved lights and color format for the preview
   bool bTestLightsActive = false;

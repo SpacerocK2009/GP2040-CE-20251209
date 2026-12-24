@@ -16,6 +16,30 @@ export const LED_COLORS = [
 	{ value: 13, label: 'Magenta', color: '#ff0080' },
 ];
 
+// Case light brightness next to the buttons, by the stored caseBrightness value
+export const CASE_BRIGHTNESS_LABELS = [
+	'1/1',
+	'3/4',
+	'1/2',
+	'1/4',
+	'1/6',
+	'1/8',
+	'1/10',
+	'1/12',
+];
+
+// Must match the labels above
+export const CASE_BRIGHTNESS_RATIOS = [
+	1,
+	3 / 4,
+	1 / 2,
+	1 / 4,
+	1 / 6,
+	1 / 8,
+	1 / 10,
+	1 / 12,
+];
+
 export const LED_FORMATS = [
 	{ label: 'GRB', value: 0 },
 	{ label: 'RGB', value: 1 },

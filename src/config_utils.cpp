@@ -707,6 +707,12 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.displayOptions, buttonLayout, BUTTON_LAYOUT);
     INIT_UNSET_PROPERTY(config.displayOptions, buttonLayoutRight, BUTTON_LAYOUT_RIGHT);
 
+#ifndef DEFAULT_BOARD_LAYOUT_A_ALT0
+    // Where the BLOODLORD screen was before it had its own number
+    if (config.displayOptions.buttonLayout == BUTTON_LAYOUT_BOARD_DEFINED_ALT0_A)
+        config.displayOptions.buttonLayout = BUTTON_LAYOUT_BLOODLORD;
+#endif
+
     // If the stored layout is a board-defined ALT not compiled into the flashed board configuration, reset to board default
     if (config.displayOptions.buttonLayout >= BUTTON_LAYOUT_BOARD_DEFINED_ALT0_A &&
         config.displayOptions.buttonLayout <= BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A &&
@@ -803,6 +809,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.ledOptions, ledsPerButton, LEDS_PER_PIXEL);
     INIT_UNSET_PROPERTY(config.ledOptions, brightnessMaximum, LED_BRIGHTNESS_MAXIMUM);
     INIT_UNSET_PROPERTY(config.ledOptions, turnOffWhenSuspended, LEDS_TURN_OFF_WHEN_SUSPENDED);
+    INIT_UNSET_PROPERTY(config.ledOptions, caseBrightness, 0);
 
     INIT_UNSET_PROPERTY(config.ledOptions, indexUp, LEDS_DPAD_UP);
     INIT_UNSET_PROPERTY(config.ledOptions, indexDown, LEDS_DPAD_DOWN);
@@ -841,6 +848,14 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     }
     INIT_UNSET_PROPERTY(config.animationOptions, baseProfileIndex, 0);
     INIT_UNSET_PROPERTY(config.animationOptions, autoDisableTime, LEDS_AUTO_DISABLE_TIME);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, colorA, 0x0000FF);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, colorB, 0xFF00FF);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, colorC, 0x00FFFF);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, colorD, 0xFFFF00);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, preset, 0);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, caseMode, 1);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, caseLeverLinked, false);
+    INIT_UNSET_PROPERTY(config.animationOptions.gridGradient, caseLeverPressColor, 0xFFFFFF);
 
     // Fresh Install, profiles are not set
     if ( config.animationOptions.profiles_count == 0 ) {
@@ -995,6 +1010,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, outer_deadzone2, DEFAULT_OUTER_DEADZONE2);
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, auto_calibrate2, !!AUTO_CALIBRATE2_ENABLED);
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, forced_circularity2, !!FORCED_CIRCULARITY2_ENABLED);
+    INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, led_noise_hold, 0);
+    INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, led_noise_hold2, 0);
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, joystick_min_x, 0);
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, joystick_max_x, 4095);
     INIT_UNSET_PROPERTY(config.addonOptions.analogOptions, joystick_min_y, 0);

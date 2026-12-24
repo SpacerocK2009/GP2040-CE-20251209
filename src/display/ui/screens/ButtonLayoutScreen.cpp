@@ -32,6 +32,12 @@ void ButtonLayoutScreen::init() {
     uint16_t elementCtr = 0;
     LayoutManager::LayoutList currLayoutLeft = LayoutManager::getInstance().getLayoutA();
     LayoutManager::LayoutList currLayoutRight = LayoutManager::getInstance().getLayoutB();
+    // The pictures made for one controller cover both sides, whichever one they were picked for
+    auto isWholeScreen = [](const LayoutManager::LayoutList& layout) {
+        return layout.size() == 1 && (layout[0].elementType == GP_ELEMENT_BLOODLORD || layout[0].elementType == GP_ELEMENT_HAUTEPAD);
+    };
+    if (isWholeScreen(currLayoutLeft)) currLayoutRight.clear();
+    else if (isWholeScreen(currLayoutRight)) currLayoutLeft.clear();
     for (elementCtr = 0; elementCtr < currLayoutLeft.size(); elementCtr++) {
         pushElement(currLayoutLeft[elementCtr]);
     }
@@ -385,6 +391,13 @@ GPWidget* ButtonLayoutScreen::pushElement(GPButtonLayout element) {
         shape->setAngleEnd(element.parameters.angleEnd);
         shape->setClosed(element.parameters.closed);
         return shape;
+    } else if (element.elementType == GP_ELEMENT_BLOODLORD || element.elementType == GP_ELEMENT_HAUTEPAD) {
+        GPWidget* picture;
+        if (element.elementType == GP_ELEMENT_BLOODLORD) picture = new GPBloodlord();
+        else picture = new GPHautepad();
+        picture->setRenderer(getRenderer());
+        picture->setViewport(this->getViewport());
+        return addElement(picture);
     }
     return NULL;
 }

@@ -7,6 +7,7 @@ import Components from './Components';
 import PinMapping from './PinMapping';
 import PeripheralMapping from './PeripheralMapping';
 import BackupPage from './BackupPage';
+import BootAnimation from './BootAnimation';
 import DisplayConfig from './DisplayConfig';
 import AddonsConfig from './AddonsConfig';
 import CaptureButton from './CaptureButton';
@@ -33,6 +34,7 @@ export default {
 	PinMapping,
 	PeripheralMapping,
 	BackupPage,
+	BootAnimation,
 	DisplayConfig,
 	AddonsConfig,
 	CaptureButton,

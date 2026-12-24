@@ -11,6 +11,7 @@
 #include "effects/staticcolor.h"
 #include "effects/jigglestaticcolor.h"
 #include "effects/burstcolor.h"
+#include "effects/gridgradient.h"
 #include "effects/idletimeout.h"
 #include "effects/jiggletwostaticcolor.h"
 #include "effects/randomcolor.h"
@@ -183,8 +184,12 @@ void AnimationStation::HandlePressedPins(const std::vector<int32_t>& pressedPins
         this->lastPressed = pressedPins;
         if(this->buttonAnimation)
             this->buttonAnimation->UpdatePressed(pressedPins);
+        if(this->baseAnimation && this->baseAnimation->HandlesStaticPresses())
+            this->baseAnimation->UpdatePressed(pressedPins);
     } else {
       this->lastPressed.clear();
+      if(this->baseAnimation)
+        this->baseAnimation->ClearPressed();
       if(this->buttonAnimation)
         this->buttonAnimation->ClearPressed();
     }
@@ -243,7 +248,16 @@ void AnimationStation::Animate()
     baseAnimation->Animate(this->frame);
     if(caseAnimation != nullptr)
         caseAnimation->Animate(this->frame);
-    buttonAnimation->Animate(this->frame);
+    if(!BaseAnimationDrawsPresses())
+        buttonAnimation->Animate(this->frame);
+}
+
+//The grid gradient draws static color presses itself. Running both would fade them twice
+bool AnimationStation::BaseAnimationDrawsPresses()
+{
+    const AnimationOptions& options = Storage::getInstance().getAnimationOptions();
+    return baseAnimation->HandlesStaticPresses() && options.baseProfileIndex >= 0 &&
+        options.profiles[options.baseProfileIndex].basePressedEffect == AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR;
 }
 
 void AnimationStation::Clear()
@@ -301,6 +315,8 @@ void AnimationStation::UpdateTimeout()
   }
 }
 
+static_assert(sizeof(LEDOptions::lightClusterData) / sizeof(LightCluster) == LIGHTS_MAX, "LIGHTS_MAX must match lightClusterData max_count");
+
 void AnimationStation::AssignLedPreset(const unsigned char* data, int32_t dataSize) {
   LEDOptions& options = Storage::getInstance().getLedOptions();
 	options.lightClusterData_count = 0;
@@ -318,7 +334,7 @@ void AnimationStation::AssignLedPreset(const unsigned char* data, int32_t dataSi
 
 		options.lightClusterData_count = entryIndex + 1;
 
-		if(options.lightClusterData_count >= FRAME_MAX) //100 entries total
+		if(options.lightClusterData_count >= LIGHTS_MAX) //100 entries total
 			return;
 	}
 }
@@ -408,6 +424,10 @@ Animation* AnimationStation::GetNonPressedEffectForEffectType(AnimationNonPresse
 
   case AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAIN:
     newEffect = new Rain(RGBLights, InButtonCaseEffectType);
+    break;
+
+  case AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_GRID_GRADIENT:
+    newEffect = new GridGradient(RGBLights, InButtonCaseEffectType);
     break;
 
   default:
@@ -500,6 +520,55 @@ void AnimationStation::ApplyBrightness(uint32_t *frameValue)
 {
   for (int i = 0; i < FRAME_MAX; i++)
     frameValue[i] = this->frame[i].value(format, normalisedBrightness);
+  ApplyCaseBrightness(frameValue);
+}
+
+//Dims only the case lights. The frame is rebuilt every time, so the scaling never accumulates
+void AnimationStation::ApplyCaseBrightness(uint32_t *frameValue)
+{
+  static const struct { uint8_t num; uint8_t den; } scales[] = {
+    {1, 1}, {3, 4}, {1, 2}, {1, 4}, {1, 6}, {1, 8}, {1, 10}, {1, 12}
+  };
+  const uint32_t level = GetCaseBrightness();
+  if(level == 0 || level >= sizeof(scales) / sizeof(scales[0]))
+    return;
+
+  const uint32_t num = scales[level].num;
+  const uint32_t den = scales[level].den;
+  for(const Light& light : RGBLights.AllLights)
+  {
+    if(light.Type != LightType::LightType_Case)
+      continue;
+    for(uint32_t ledIndex = light.FirstLedIndex; ledIndex < (uint32_t)light.FirstLedIndex + light.LedsPerLight && ledIndex < FRAME_MAX; ++ledIndex)
+    {
+      //Per channel (any LED format). Round up so a lit channel never turns off
+      uint32_t scaled = 0;
+      for(uint32_t shift = 0; shift < 32; shift += 8)
+      {
+        const uint32_t channel = (frameValue[ledIndex] >> shift) & 0xFF;
+        scaled |= ((channel * num + den - 1) / den) << shift;
+      }
+      frameValue[ledIndex] = scaled;
+    }
+  }
+}
+
+uint32_t AnimationStation::GetCaseBrightness()
+{
+  switch(TestMode)
+  {
+    case AnimationStationTestMode::AnimationStation_TestModeDisableTestMode:
+      return Storage::getInstance().getLedOptions().caseBrightness;
+    case AnimationStationTestMode::AnimationStation_TestModeProfilePreview:
+      return testCaseBrightness;
+    default:
+      return 0; //Finding a light needs full brightness
+  }
+}
+
+void AnimationStation::SetTestCaseBrightness(uint32_t Level)
+{
+  testCaseBrightness = Level;
 }
 
 void AnimationStation::SetBrightnessStepValue(uint8_t brightness)
@@ -671,11 +740,24 @@ void AnimationStation::SetTestCustomColor(uint32_t CustomColorIndex, RGB Color)
       customColors[CustomColorIndex] = Color;
 }
 
-//Space for FRAME_MAX lights. Allocated on first use so it only takes memory in the web configurator
+void AnimationStation::SetTestGridGradient(const GridGradientOptions& Options)
+{
+    testGridGradient = Options;
+    bTestGridGradientActive = true;
+}
+
+const GridGradientOptions& AnimationStation::GetGridGradientOptions()
+{
+    if(bTestGridGradientActive && TestMode == AnimationStationTestMode::AnimationStation_TestModeProfilePreview)
+      return testGridGradient;
+    return Storage::getInstance().getAnimationOptions().gridGradient;
+}
+
+//Space for LIGHTS_MAX lights. Allocated on first use so it only takes memory in the web configurator
 LightCluster* AnimationStation::GetTestLights()
 {
     if(testLights == nullptr)
-      testLights = new LightCluster[FRAME_MAX]();
+      testLights = new LightCluster[LIGHTS_MAX]();
     return testLights;
 }
 
@@ -693,6 +775,7 @@ void AnimationStation::ClearTestMode()
   AnimationOptions & options = Storage::getInstance().getAnimationOptions();
   bTestModeChangeRequested = true;
   TestMode = AnimationStationTestMode::AnimationStation_TestModeDisableTestMode;
+  bTestGridGradientActive = false;
   LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
   SetMaxBrightness(ledOptions.brightnessMaximum);
   SetBrightnessStepValue(options.brightness);

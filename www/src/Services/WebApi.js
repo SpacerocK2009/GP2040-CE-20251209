@@ -266,6 +266,87 @@ async function getSplashImage() {
 	}
 }
 
+// ---- Boot animations (uploaded to their own flash region) ----
+
+async function getBootAnimations() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getBootAnimations`);
+		return response.data;
+	} catch (error) {
+		console.error(error);
+		return null;
+	}
+}
+
+const BOOT_ANIMATION_RETRIES = 3;
+// Errors worth another try; bad input or a failed check will not change.
+const BOOT_ANIMATION_RETRYABLE = new Set(['network', 'flash', 'memory']);
+
+async function postBootAnimation(endpoint, body) {
+	let error = 'network';
+	for (let attempt = 0; attempt < BOOT_ANIMATION_RETRIES; attempt++) {
+		if (attempt > 0)
+			await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+		try {
+			const response = await Http.post(`${baseUrl}/api/${endpoint}`, body);
+			if (response.data?.success === true) return { ok: true };
+			error = response.data?.error || 'unknown';
+		} catch (err) {
+			console.error(err);
+			error = 'network';
+		}
+		if (!BOOT_ANIMATION_RETRYABLE.has(error)) break;
+	}
+	return { ok: false, error };
+}
+
+/**
+ * Uploads a stored-format blob into a slot: begin, 4 KB chunks, commit.
+ * Returns { ok, step, error } where step names the request that failed.
+ */
+async function uploadBootAnimation({
+	slot,
+	blob,
+	crc,
+	name,
+	chunkBytes = 4096,
+	toBase64,
+	onProgress,
+}) {
+	let result = await postBootAnimation('setBootAnimationBegin', { slot });
+	if (!result.ok) return { ok: false, step: 'begin', error: result.error };
+	const chunks = Math.ceil(blob.length / chunkBytes);
+	for (let index = 0; index < chunks; index++) {
+		const offset = index * chunkBytes;
+		const data = toBase64(blob.subarray(offset, offset + chunkBytes));
+		result = await postBootAnimation('setBootAnimationChunk', {
+			slot,
+			offset,
+			data,
+		});
+		if (!result.ok) {
+			return {
+				ok: false,
+				step: `chunk ${index + 1}/${chunks}`,
+				error: result.error,
+			};
+		}
+		onProgress?.((index + 1) / chunks);
+	}
+	result = await postBootAnimation('setBootAnimationCommit', {
+		slot,
+		length: blob.length,
+		crc32: crc,
+		name,
+	});
+	if (!result.ok) return { ok: false, step: 'commit', error: result.error };
+	return { ok: true };
+}
+
+async function clearBootAnimation(slot) {
+	return postBootAnimation('setBootAnimationClear', { slot });
+}
+
 async function setSplashImage({ splashImage }) {
 	return Http.post(`${baseUrl}/api/setSplashImage`, {
 		splashImage: btoa(
@@ -778,6 +859,15 @@ async function setAnimationButtonTestLights(options) {
 		console.error(error);
 	}
 }
+async function setLedTest(options) {
+	try {
+		const response = await Http.post(`${baseUrl}/api/setLedTest`, options);
+		return response?.data?.success === true;
+	} catch (error) {
+		console.error(error);
+		return false;
+	}
+}
 async function clearAnimationButtonTestMode(options) {
 	try {
 		await Http.post(`${baseUrl}/api/clearAnimationButtonTestMode`, options);
@@ -832,10 +922,14 @@ export default {
 	getButtonLayoutDefs,
 	getSplashImage,
 	setSplashImage,
+	getBootAnimations,
+	uploadBootAnimation,
+	clearBootAnimation,
 	setAnimationButtonTestMode,
 	setAnimationButtonTestState,
 	setAnimationButtonTestLights,
 	clearAnimationButtonTestMode,
+	setLedTest,
 	getUsedPins,
 	getHeldPins,
 	abortGetHeldPins,

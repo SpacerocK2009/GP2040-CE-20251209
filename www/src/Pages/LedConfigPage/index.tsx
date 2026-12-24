@@ -44,12 +44,15 @@ import {
 } from '../../Data/Animations';
 import boards from '../../Data/Boards.json';
 import {
+	CASE_BRIGHTNESS_LABELS,
 	LED_FORMATS,
 	MAX_EXT_INPUT_LIGHT_COLOR_INDEXES,
 } from '../../Data/Leds';
 
+import LedTestSection from './LedTestSection';
 import LightCoordsSection from './LightCoordsSection';
 import ButtonLayoutPreview from './ButtonLayoutPreview';
+import GridGradientSettings from './GridGradientSettings';
 import ImportLayout from './ImportLayout';
 import { getProfileError, GRID_SIZE } from './ledFormUtils';
 
@@ -143,12 +146,14 @@ const schema = yup.object({
 				firstLedIndex: yup
 					.number()
 					.min(0, 'First LED index must be at least 0')
+					.max(255, 'First LED index cannot be more than 255')
 					.required('First LED index is required'),
 				lightType: yup.number().required(),
 				inputSource: yup.number().default(0),
 				numLedsOnLight: yup
 					.number()
 					.min(1, 'Number of LEDs on Light must be at least 1')
+					.max(255, 'Number of LEDs on Light cannot be more than 255')
 					.required('Number of LEDs on Light is required'),
 				xCoord: yup
 					.number()
@@ -291,6 +296,8 @@ const PreviewLedChanges = ({
 			values.AnimationOptions.brightness,
 			values.ledOptions.brightnessMaximum,
 			values.AnimationOptions.customColors,
+			values.AnimationOptions.gridGradient,
+			values.ledOptions.caseBrightness,
 		);
 	}, [values, selectedProfile]);
 
@@ -457,6 +464,27 @@ export default function LedConfigPage() {
 									}}
 								/>
 							</div>
+							{values.ledOptions.caseBrightness !== undefined && (
+								<FormSelect
+									label={t('LedConfigPage:rgb.case-brightness-label')}
+									name="ledOptions.caseBrightness"
+									className="form-select-sm"
+									groupClassName="col-sm-4 mb-3"
+									value={values.ledOptions.caseBrightness}
+									onChange={(e) =>
+										setFieldValue(
+											'ledOptions.caseBrightness',
+											parseInt(e.target.value),
+										)
+									}
+								>
+									{CASE_BRIGHTNESS_LABELS.map((label, i) => (
+										<option key={`caseBrightness-option-${i}`} value={i}>
+											{label}
+										</option>
+									))}
+								</FormSelect>
+							)}
 						</Row>
 						<Row className="mb-3">
 							<FormSelect
@@ -1161,6 +1189,19 @@ export default function LedConfigPage() {
 													</div>
 												</Row>
 
+												{values.AnimationOptions.gridGradient &&
+													[
+														profile.baseNonPressedEffect,
+														profile.baseCaseEffect,
+													].includes(
+														ANIMATION_NON_PRESSED_EFFECTS.NONPRESSED_EFFECT_GRID_GRADIENT,
+													) && (
+														<GridGradientSettings
+															options={values.AnimationOptions.gridGradient}
+															setFieldValue={setFieldValue}
+														/>
+													)}
+
 												<hr />
 
 												<Row>
@@ -1244,6 +1285,7 @@ export default function LedConfigPage() {
 							)}
 						/>
 					</Section>
+					<LedTestSection values={values} setFieldValue={setFieldValue} />
 					{/* The browser can refuse to submit, so clear the message on the click */}
 					<Button
 						className="mb-3"

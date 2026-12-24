@@ -142,7 +142,7 @@ private:
 	static constexpr uint8_t CONFIGURATION_PAGES = 8;
 	// Addressable LED limit (Summary +2..3), the render pipeline's frame
 	// (FRAME_MAX). Every frame buffer here is sized from it.
-	static constexpr uint16_t LED_LIMIT = 100;
+	static constexpr uint16_t LED_LIMIT = 256;
 	static constexpr uint16_t LED_BITS_SIZE = (LED_LIMIT + 31) / 32; // a bit per LED
 	// The reactive LEDs the config saves (ReactiveLEDOptions.leds max_count).
 	// Every reactive LED array here is sized from it.

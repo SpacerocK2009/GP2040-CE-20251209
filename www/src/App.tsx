@@ -12,6 +12,7 @@ import SettingsPage from './Pages/SettingsPage';
 import DisplayConfigPage from './Pages/DisplayConfig';
 import AddonsConfigPage from './Pages/AddonsConfigPage';
 import BackupPage from './Pages/BackupPage';
+import BootAnimationPage from './Pages/BootAnimationPage';
 import PlaygroundPage from './Pages/PlaygroundPage';
 import InputMacroAddonPage from './Pages/InputMacroAddonPage';
 import LedConfigPage from './Pages/LedConfigPage';
@@ -40,6 +41,7 @@ const App = () => {
 						<Route path="/reset-settings" element={<ResetSettingsPage />} />
 						<Route path="/led-config" element={<LedConfigPage />} />
 						<Route path="/display-config" element={<DisplayConfigPage />} />
+						<Route path="/boot-animation" element={<BootAnimationPage />} />
 						<Route path="/add-ons" element={<AddonsConfigPage />} />
 						<Route path="/backup" element={<BackupPage />} />
 						<Route path="/playground" element={<PlaygroundPage />} />

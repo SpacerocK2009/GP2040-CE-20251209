@@ -4,6 +4,7 @@ export default {
 		'data-pin-label': 'データ端子 (-1 で無効)',
 		'led-format-label': 'LED フォーマット',
 		'led-brightness-maximum-label': '最大輝度',
+		'case-brightness-label': 'ケースライトの輝度（ボタンに対する明るさ）',
 		'turn-off-when-suspended': 'サスペンド中はオフにする',
 	},
 	player: {
@@ -14,6 +15,43 @@ export default {
 		'pled-type-label': 'プレイヤーLED種別',
 		'pled-type-off': 'オフ',
 		'pled-pin-label': 'PLED #{{pin}} GPIO端子',
+	},
+	ledTest: {
+		'header-text': 'LEDテスト',
+		description:
+			'本体のLEDを光らせて、どの番号がどこにあるかを確認できます。テストしても設定は保存されません。このページを離れると終了します。',
+		'mode-off': '停止',
+		'mode-light': '選択したライト',
+		'mode-single': '1個ずつ',
+		'mode-ruler': '番号ルーラー',
+		'help-off': '通常の演出を表示しています。',
+		'help-light':
+			'選択したライトのLEDだけが水色に光ります。下の番号を押すとライトを選べます。',
+		'help-single':
+			'LEDが1個だけ光ります。ボタンか、下の番号を押して移動できます。',
+		'help-ruler':
+			'10個ごと（0、10、20…）が赤、5個ごとが緑、ほかは暗い白で光ります。',
+		'led-number': 'LED番号',
+		failed: '本体に接続できませんでした。',
+		'too-long': '使えるLEDの上限（{{max}}個）を超えているライトがあります。',
+		overlap: '複数のライトが同じLEDを使っています: {{list}}',
+		summary: 'LED: {{total}}個（使用 {{used}}、未使用 {{unused}}）',
+		current: '最大電流の目安: 約{{ma}}mA（全LEDが最大輝度で白く光る場合）',
+		'current-over':
+			'一般的なUSB端子の500mAを超えています。実際の演出では、これよりかなり少なくなります。',
+		unused: '未使用',
+		previous: '前のライト',
+		next: '次のライト',
+		'light-leds': 'LED {{first}}〜{{last}}',
+		'shift-back': '番号を1つ前へ',
+		'shift-forward': '番号を1つ後ろへ',
+		'shift-help':
+			'選択したライトと、それより後ろのライトをまとめてずらします。LEDを飛ばしたいときに使います。保存を押すと確定します。',
+		'name-case': 'ケース {{id}}',
+		'name-player': 'プレイヤー {{player}}',
+		'name-turbo': '連射',
+		'name-sensor': '磁気センサー {{id}}',
+		'name-pin': '端子 {{id}}（{{action}}）',
 	},
 	lightCoordsSection: {
 		description:
@@ -70,8 +108,7 @@ export default {
 		'shared-color-note':
 			'同じGPIO端子に割り当てられたボタンは同じ色になります。',
 		'hint-idle': 'ボタンをクリックして定常時と押下時の色を選択できます。',
-		'hint-right-click':
-			'レイアウトを右クリック押下時の色を確認できます。',
+		'hint-right-click': 'レイアウトを右クリック押下時の色を確認できます。',
 		'legend-action-button': 'ボタン',
 		'legend-case-light': 'ケースライト',
 		'legend-turbo-player-light': 'ターボ/プレイヤーインジケータ',
@@ -107,7 +144,8 @@ export default {
 		'switch-case-light-pressed-label':
 			'ケースライトを押下アニメーションに含める',
 		'switch-specialpressed-rainbow-label': '押下時特別色をレインボーに設定',
-		'switch-specialnonpressed-rainbow-label': 'アイドル時特別色をレインボーに設定',
+		'switch-specialnonpressed-rainbow-label':
+			'アイドル時特別色をレインボーに設定',
 		'layout-mode-label': 'レイアウトモード',
 		'layout-mode-description':
 			'レイアウトモードではLEDとGPIO端子の配置を手動で設定できます。',
@@ -116,6 +154,24 @@ export default {
 		'rain-speed-medium': '中',
 		'rain-speed-high': '高',
 	},
+	gridGradient: {
+		header: 'グリッドグラデーション',
+		description:
+			'4色がボタンとケースを流れます。設定は全プロファイル共通です。速さは上のアニメーション速度、押下時の色は各ボタンの押下時色を使います。',
+		colorA: '色A',
+		colorB: '色B',
+		colorC: '色C',
+		colorD: '色D',
+		preset: '配置',
+		'preset-0': 'A: ボタンだけ（レバーは定常時色のまま）',
+		'preset-1': 'B: レバーとボタン',
+		caseMode: 'ケースライト',
+		'case-0': 'プロファイルのケース色',
+		'case-1': 'グラデーション',
+		'case-2': 'グラデーション（逆向き）',
+		caseLeverLinked: 'ケース0〜3をレバーに連動（0:上 1:下 2:左 3:右）',
+		caseLeverPressColor: 'レバー入力時のケース色',
+	},
 	animations: {
 		NONPRESSED_EFFECT_STATIC_COLOR: '固定色',
 		NONPRESSED_EFFECT_RAINBOW_SYNCED: '同期レインボー',
@@ -123,7 +179,8 @@ export default {
 		NONPRESSED_EFFECT_CHASE_INDEX: 'チェーサー',
 		NONPRESSED_EFFECT_CHASE_SEQUENTIAL: 'グリッドチェーサー',
 		NONPRESSED_EFFECT_CHASE_CIRCLE_CLOCKWISE: '回転チェーサー（時計回り）',
-		NONPRESSED_EFFECT_CHASE_CIRCLE_ANTICLOCKWISE: '回転チェーサー（反時計回り）',
+		NONPRESSED_EFFECT_CHASE_CIRCLE_ANTICLOCKWISE:
+			'回転チェーサー（反時計回り）',
 		NONPRESSED_EFFECT_CHASE_LEFT_TO_RIGHT: 'チェーサー（右方向）',
 		NONPRESSED_EFFECT_CHASE_RIGHT_TO_LEFT: 'チェーサー（左方向）',
 		NONPRESSED_EFFECT_CHASE_TOP_TO_BOTTOM: 'チェーサー（下方向）',
@@ -137,6 +194,7 @@ export default {
 		NONPRESSED_EFFECT_JIGGLESTATIC: 'ジグル',
 		NONPRESSED_EFFECT_JIGGLETWOSTATIC: 'ジグル２',
 		NONPRESSED_EFFECT_RAIN: 'レイン／マトリックス',
+		NONPRESSED_EFFECT_GRID_GRADIENT: 'グリッドグラデーション',
 
 		PRESSED_EFFECT_STATIC_COLOR: '固定色',
 		PRESSED_EFFECT_RANDOM: 'ランダム',

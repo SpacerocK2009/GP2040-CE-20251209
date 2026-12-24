@@ -58,6 +58,7 @@ export default {
 	'analog-calibration-save-notice': '設定を保存して調整結果を反映してください',
 	'analog-calibration-auto-mode-instruction': 'システムが起動時に自動でアナログスティック {{stick}} の中央値を読み出します。手動調整する場合は先に自動調整のチェックボックスを外してください。',
 	'analog-smoothing': 'アナログスムージング',
+	'led-noise-hold': 'LEDノイズ対策 (ミリ秒、0=無効)',
 	'smoothing-factor': 'スムージング強度 (0-10)',
 	'analog-error-label': '誤差率',
 	'turbo-header-text': '連射機能',

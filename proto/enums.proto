@@ -49,6 +49,8 @@ enum ButtonLayout
     BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A = 40;
     BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A = 41;
     BUTTON_LAYOUT_CUSTOM_DEFINED_A = 42;
+    BUTTON_LAYOUT_BLOODLORD = 100; // custom build, whole screen, numbered clear of upstream layouts
+    BUTTON_LAYOUT_HAUTEPAD_X = 101;
 }
 
 enum ButtonLayoutRight
@@ -577,6 +579,7 @@ enum AnimationNonPressedEffects
   EFFECT_JIGGLESTATIC = 17;
   EFFECT_JIGGLETWOSTATICS = 18;
   EFFECT_RAIN = 19;
+  EFFECT_GRID_GRADIENT = 100; // custom build, numbered clear of upstream effects
 }
 
 /* This has to be kept in sync with AnimationPressedEffects in AnimationStation.hpp */
@@ -723,6 +726,8 @@ enum GPElement
     GP_ELEMENT_SPRITE = 7;
     GP_ELEMENT_SHAPE = 8;
     GP_ELEMENT_HE_BUTTON = 9;
+    GP_ELEMENT_BLOODLORD = 100; // custom build, numbered clear of upstream elements
+    GP_ELEMENT_HAUTEPAD = 101;
 };
 
 enum GPShape_Type

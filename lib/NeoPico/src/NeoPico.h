@@ -12,7 +12,10 @@ typedef enum
   LED_FORMAT_RGBW = 3,
 } LEDFormat;
 
-#define FRAME_MAX 100
+// Addressable LEDs on the chain. A light stores its first LED in 8 bits, so 256 is the most
+#define FRAME_MAX 256
+// Light definitions the config saves (LEDOptions.lightClusterData max_count)
+#define LIGHTS_MAX 100
 
 class NeoPico
 {
@@ -26,6 +29,7 @@ public:
   void SetFrame(uint32_t * newFrame);
   void ChangeFormat(LEDFormat inFormat);
   void ChangeNumPixels(int inNumPixels) { numPixels = (inNumPixels <= FRAME_MAX) ? inNumPixels : FRAME_MAX;}
+  int GetNumPixels() const { return numPixels; }
 private:
   void PutPixel(uint32_t pixel_grb);
   LEDFormat format;

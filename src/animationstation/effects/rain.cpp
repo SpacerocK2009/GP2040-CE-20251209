@@ -170,9 +170,9 @@ void Rain::Animate(RGB (&frame)[FRAME_MAX])
             continue;
 
         RGB lightCol = GetNonPressedColorForLight(lightIndex);
-        uint8_t firstLedIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-        uint8_t lastLedIndex = firstLedIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
-        for(uint8_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
+        uint16_t firstLedIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+        uint16_t lastLedIndex = firstLedIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+        for(uint16_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
         {
             frame[ledIndex] = lightCol;
         }
@@ -254,9 +254,9 @@ void Rain::Animate(RGB (&frame)[FRAME_MAX])
         if(firstLightIndex >= 0)
         {
             RGB firstLightCol = GetNonPressedColorForLight(firstLightIndex);
-            uint8_t firstLedIndex = RGBLights->AllLights[firstLightIndex].FirstLedIndex;
-            uint8_t lastLedIndex = firstLedIndex + RGBLights->AllLights[firstLightIndex].LedsPerLight;
-            for(uint8_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
+            uint16_t firstLedIndex = RGBLights->AllLights[firstLightIndex].FirstLedIndex;
+            uint16_t lastLedIndex = firstLedIndex + RGBLights->AllLights[firstLightIndex].LedsPerLight;
+            for(uint16_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
             {
                 frame[ledIndex] = BlendColor(firstLightCol,
                                             RGBLights->AllLights[firstLightIndex].Type == LightType::LightType_ActionButton ? specialLightCol : caseSpecialLightCol, 
@@ -267,9 +267,9 @@ void Rain::Animate(RGB (&frame)[FRAME_MAX])
         if(secondLightIndex >= 0)
         {
             RGB secondLightCol = GetNonPressedColorForLight(secondLightIndex);
-            uint8_t firstLedIndex = RGBLights->AllLights[secondLightIndex].FirstLedIndex;
-            uint8_t lastLedIndex = firstLedIndex + RGBLights->AllLights[secondLightIndex].LedsPerLight;
-            for(uint8_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
+            uint16_t firstLedIndex = RGBLights->AllLights[secondLightIndex].FirstLedIndex;
+            uint16_t lastLedIndex = firstLedIndex + RGBLights->AllLights[secondLightIndex].LedsPerLight;
+            for(uint16_t ledIndex = firstLedIndex; ledIndex < lastLedIndex; ++ledIndex)
             {
                 frame[ledIndex] = BlendColor(secondLightCol,
                                             RGBLights->AllLights[secondLightIndex].Type == LightType::LightType_ActionButton ? specialLightCol : caseSpecialLightCol, 

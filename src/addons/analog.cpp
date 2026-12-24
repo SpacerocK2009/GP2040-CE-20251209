@@ -3,6 +3,7 @@
 #include "enums.pb.h"
 #include "hardware/adc.h"
 #include "helper.h"
+#include "lednoise.h"
 #include "storagemanager.h"
 #include "drivermanager.h"
 #include "pico/platform.h"
@@ -33,9 +34,17 @@ uint16_t AnalogInput::readCalibrationSample(Pin_t pin) {
     adc_gpio_init(pin);
     adc_select_input(pin - ADC_PIN_OFFSET);
     uint32_t sum = 0;
-    
-    for (int i = 0; i < 16; i++) {
-        sum += adc_read();
+
+    // Sample between LED updates; try again if one started meanwhile
+    for (int attempt = 0; attempt < 3; attempt++) {
+        const uint32_t waitStart = time_us_32();
+        while (!LedNoise::isSettled(time_us_32(), LED_NOISE_CALIBRATION_SETTLE_US) &&
+               time_us_32() - waitStart < 40000u) tight_loop_contents();
+        sum = 0;
+        for (int i = 0; i < 16; i++) {
+            sum += adc_read();
+        }
+        if (LedNoise::isSettled(time_us_32(), LED_NOISE_CALIBRATION_SETTLE_US)) break;
     }
 
     return (sum + 8) / 16;
@@ -55,6 +64,7 @@ void AnalogInput::setup() {
     adc_pairs[0].in_deadzone = analogOptions.inner_deadzone / 100.0f;
     adc_pairs[0].out_deadzone = analogOptions.outer_deadzone / 100.0f;
     adc_pairs[0].auto_calibration = analogOptions.auto_calibrate;
+    adc_pairs[0].led_noise_us = std::min<uint32_t>(analogOptions.led_noise_hold, LED_NOISE_MAX_SETTLE_MS) * 1000u;
     adc_pairs[0].forced_circularity = analogOptions.forced_circularity;
     adc_pairs[0].joystick_center_x = analogOptions.joystick_center_x;
     adc_pairs[0].joystick_center_y = analogOptions.joystick_center_y;
@@ -72,6 +82,7 @@ void AnalogInput::setup() {
     adc_pairs[1].in_deadzone = analogOptions.inner_deadzone2 / 100.0f;
     adc_pairs[1].out_deadzone = analogOptions.outer_deadzone2 / 100.0f;
     adc_pairs[1].auto_calibration = analogOptions.auto_calibrate2;
+    adc_pairs[1].led_noise_us = std::min<uint32_t>(analogOptions.led_noise_hold2, LED_NOISE_MAX_SETTLE_MS) * 1000u;
     adc_pairs[1].forced_circularity = analogOptions.forced_circularity2;
     adc_pairs[1].joystick_center_x = analogOptions.joystick_center_x2;
     adc_pairs[1].joystick_center_y = analogOptions.joystick_center_y2;
@@ -96,8 +107,8 @@ void AnalogInput::setup() {
         adc_pairs[i].in_deadzone = std::clamp(adc_pairs[i].in_deadzone, ANALOG_MINIMUM, ANALOG_MAX - ANALOG_MIN_DEADZONE_BAND);
         adc_pairs[i].out_deadzone = std::clamp(adc_pairs[i].out_deadzone, adc_pairs[i].in_deadzone + ANALOG_MIN_DEADZONE_BAND, ANALOG_MAX);
         inverse_deadzone_span[i] = 1.0f / (adc_pairs[i].out_deadzone - adc_pairs[i].in_deadzone);
-        if (isValidPin(adc_pairs[i].x_pin)) samples[sampleCount++] = { (uint8_t)i, true, adc_pairs[i].x_pin_adc };
-        if (isValidPin(adc_pairs[i].y_pin)) samples[sampleCount++] = { (uint8_t)i, false, adc_pairs[i].y_pin_adc };
+        if (isValidPin(adc_pairs[i].x_pin)) samples[sampleCount++] = { (uint8_t)i, true, adc_pairs[i].x_pin_adc, 0, false };
+        if (isValidPin(adc_pairs[i].y_pin)) samples[sampleCount++] = { (uint8_t)i, false, adc_pairs[i].y_pin_adc, 0, false };
         adc_pairs[i].x_value = ANALOG_CENTER;
         adc_pairs[i].y_value = ANALOG_CENTER;
         adc_pairs[i].xy_magnitude = 0.0f;
@@ -195,6 +206,11 @@ void __not_in_flash_func(AnalogInput::process)() {
 
         AxisSample& axis = samples[sample];
         adc_instance& stick = adc_pairs[axis.stick];
+        if (stick.led_noise_us != 0) {
+            if (axis.heldValid) adcValue = LedNoise::filter(adcValue, axis.held, time_us_32(), stick.led_noise_us);
+            axis.held = adcValue;
+            axis.heldValid = true;
+        }
         float value = axis.xAxis
             ? normalizePin(adcValue, stick.x_center, stick.x_min, stick.x_max)
             : normalizePin(adcValue, stick.y_center, stick.y_min, stick.y_max);

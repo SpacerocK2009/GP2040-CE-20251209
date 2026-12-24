@@ -47,9 +47,9 @@ void RainbowSynced::Animate(RGB (&frame)[FRAME_MAX])
   {
     if(LightTypeIsForAnimation(RGBLights->AllLights[lightIndex].Type))
     {
-      uint8_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
-      for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+      uint16_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+      for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         //Non pressed simply sets the RGB color
         frame[ledIndex] = color;
@@ -100,9 +100,9 @@ void RainbowRotate::Animate(RGB (&frame)[FRAME_MAX])
       int thisLightFrame = (thisFrame + (gridOffset * RAINBOW_GRID_OFFSET_ADJUST)) % RAINBOW_COLORWHEEL_FRAME_MAX;
       RGB color = RGB::wheel(thisLightFrame);
 
-      uint8_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
-      for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+      uint16_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+      for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         //Non pressed simply sets the RGB color
         frame[ledIndex] = color;

@@ -550,6 +550,8 @@ public:
 	uint32_t frame[FRAME_MAX];
 private:
 	void configureLEDs();
+	void showLEDs();
+	bool showLEDTest();
 	void handleSystemReboot(GPEvent* e);
 
 	GamepadHotkey ProcessAnimationHotkeys(Gamepad *gamepad);
@@ -587,7 +589,8 @@ private:
 	const uint32_t intervalMS = 25;
 	absolute_time_t nextRunTime;
 	absolute_time_t lastRunTime;
-	uint8_t ledCount;
+	uint16_t ledCount;
+	uint16_t ledTestCount = 0; // most LEDs lit by the running LED test
 	InputMode inputMode; // HACK
 	std::map<std::string, int> buttonPositions;
 	bool turnOffWhenSuspended;

@@ -246,6 +246,9 @@ src/interfaces/i2c/i2cdevicebase.cpp
 src/interfaces/i2c/pcf8575/pcf8575.cpp
 src/interfaces/i2c/ssd1306/tiny_ssd1306.cpp
 src/display/ui/elements/GPWidget.cpp
+src/display/ui/elements/GPPicture.cpp
+src/display/ui/elements/GPBloodlord.cpp
+src/display/ui/elements/GPHautepad.cpp
 src/display/ui/elements/GPButton.cpp
 src/display/ui/elements/GPLever.cpp
 src/display/ui/elements/GPLabel.cpp
@@ -253,6 +256,9 @@ src/display/ui/elements/GPMenu.cpp
 src/display/ui/elements/GPScreen.cpp
 src/display/ui/elements/GPShape.cpp
 src/display/ui/elements/GPSprite.cpp
+src/display/ui/screens/BootAnimation.cpp
+src/display/ui/screens/BootAnimationData.cpp
+src/display/ui/screens/BootAnimationStore.cpp
 src/display/ui/screens/ButtonLayoutScreen.cpp
 src/display/ui/screens/ConfigScreen.cpp
 src/display/ui/screens/MainMenuScreen.cpp
@@ -313,6 +319,7 @@ src/animationstation/animation.cpp
 src/animationstation/animationstation.cpp
 src/animationstation/effects/burstcolor.cpp
 src/animationstation/effects/chase.cpp
+src/animationstation/effects/gridgradient.cpp
 src/animationstation/effects/idletimeout.cpp
 src/animationstation/effects/jigglestaticcolor.cpp
 src/animationstation/effects/jiggletwostaticcolor.cpp

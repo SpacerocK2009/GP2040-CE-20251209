@@ -1,5 +1,6 @@
 #include "config.pb.h"
 #include "base64.h"
+#include "BootAnimationStore.h"
 #include "hardware/adc.h"
 #include "addons/analog.h"
 #include "helper.h"
@@ -16,6 +17,7 @@
 #include "version.h"
 
 #include "neopicoleds.h"
+#include "ledtest.h"
 
 #include <cmath>
 #include <cstring>
@@ -53,7 +55,7 @@
 
 extern struct fsdata_file file__index_html[];
 
-const static char* spaPaths[] = { "/animation", "/backup", "/display-config", "/led-config", "/pin-mapping", "/settings", "/reset-settings", "/add-ons", "/macro", "/peripheral-mapping", "/boot-mode-mapping" };
+const static char* spaPaths[] = { "/animation", "/backup", "/display-config", "/led-config", "/pin-mapping", "/settings", "/reset-settings", "/add-ons", "/macro", "/peripheral-mapping", "/boot-mode-mapping", "/boot-animation" };
 const static char* excludePaths[] = { "/css", "/images", "/js", "/static" };
 const static uint32_t rebootDelayMs = 500;
 static string http_post_uri;
@@ -671,6 +673,113 @@ std::string setSplashImage()
     return serialize_json(doc);
 }
 
+// ---- Boot animations uploaded from the web configurator ----
+// Upload: bootAnimationBegin -> bootAnimationChunk (4 KB each, in order) ->
+// bootAnimationCommit. The slot stays empty until the commit succeeds.
+
+// The upload requests have a handful of fields; parsing in place (zero-copy)
+// needs far less than the 16 KB document get_post_data() allocates.
+static DynamicJsonDocument getBootAnimationPostData()
+{
+    DynamicJsonDocument doc(512);
+    deserializeJson(doc, http_post_payload, http_post_payload_len);
+    return doc;
+}
+
+static bool readBootAnimationSlot(const DynamicJsonDocument& doc, BootAnimationId& id)
+{
+    if (!doc["slot"].is<int>())
+        return false;
+    int slot = doc["slot"];
+    if (slot < 0 || slot >= BOOT_ANIMATION_COUNT)
+        return false;
+    id = static_cast<BootAnimationId>(slot);
+    return true;
+}
+
+static std::string bootAnimationResult(BootAnimationStoreResult result)
+{
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(2));
+    doc["success"] = result == BOOT_ANIMATION_STORE_OK;
+    if (result != BOOT_ANIMATION_STORE_OK)
+        doc["error"] = bootAnimationStoreResultName(result);
+    return serialize_json(doc);
+}
+
+std::string getBootAnimations()
+{
+    DynamicJsonDocument doc(2048);
+    doc["available"] = bootAnimationStoreAvailable();
+    doc["maxBytes"] = BOOT_ANIMATION_STORE_MAX_BYTES;
+    doc["chunkBytes"] = BOOT_ANIMATION_STORE_SECTOR_SIZE;
+    doc["maxFrames"] = BOOT_ANIMATION_STORE_MAX_FRAMES;
+    JsonArray slots = doc.createNestedArray("slots");
+    for (int i = 0; i < BOOT_ANIMATION_COUNT; i++)
+    {
+        BootAnimationId id = static_cast<BootAnimationId>(i);
+        JsonObject slot = slots.createNestedObject();
+        StoredBootAnimationInfo info;
+        if (bootAnimationStoreInfo(id, info))
+        {
+            JsonObject stored = slot.createNestedObject("stored");
+            stored["frames"] = info.frameCount;
+            stored["totalMs"] = info.totalMs;
+            stored["bytes"] = info.dataLength;
+            stored["name"] = (const char*)info.name;
+        }
+        const BootAnimation* builtin = getBuiltinBootAnimation(id);
+        if (builtin != nullptr)
+        {
+            JsonObject builtinObject = slot.createNestedObject("builtin");
+            builtinObject["frames"] = builtin->frameCount;
+            builtinObject["totalMs"] = builtin->totalMs;
+        }
+    }
+    return serialize_json(doc);
+}
+
+std::string setBootAnimationBegin()
+{
+    DynamicJsonDocument doc = getBootAnimationPostData();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id))
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    return bootAnimationResult(bootAnimationStoreBegin(id));
+}
+
+std::string setBootAnimationChunk()
+{
+    DynamicJsonDocument doc = getBootAnimationPostData();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id) || !doc["offset"].is<uint32_t>() || !doc["data"].is<const char*>())
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    std::string decoded;
+    if (!Base64::Decode(doc["data"].as<std::string>(), decoded) || decoded.empty())
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    uint32_t offset = doc["offset"];
+    return bootAnimationResult(bootAnimationStoreWriteChunk(id, offset,
+        reinterpret_cast<const uint8_t*>(decoded.data()), decoded.size()));
+}
+
+std::string setBootAnimationCommit()
+{
+    DynamicJsonDocument doc = getBootAnimationPostData();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id) || !doc["length"].is<uint32_t>() || !doc["crc32"].is<uint32_t>())
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    const char* name = doc["name"].is<const char*>() ? doc["name"].as<const char*>() : "";
+    return bootAnimationResult(bootAnimationStoreCommit(id, doc["length"], doc["crc32"], name));
+}
+
+std::string setBootAnimationClear()
+{
+    DynamicJsonDocument doc = getBootAnimationPostData();
+    BootAnimationId id;
+    if (!readBootAnimationSlot(doc, id))
+        return bootAnimationResult(BOOT_ANIMATION_STORE_ERR_PARAM);
+    return bootAnimationResult(bootAnimationStoreClear(id));
+}
+
 static void readInvertedPins(GpioMappings& mappings, JsonVariantConst json)
 {
     mappings.pinInversionEnabled = json["pinInversionEnabled"];
@@ -1078,6 +1187,12 @@ std::string getGamepadOptions()
     return serialize_json(doc);
 }
 
+uint32_t helperGetCaseBrightness(JsonVariantConst value, uint32_t current)
+{
+    const uint32_t level = value | current;
+    return level <= 7 ? level : 0;
+}
+
 std::string setLedOptions()
 {
     DynamicJsonDocument doc = get_post_data();
@@ -1091,6 +1206,7 @@ std::string setLedOptions()
     uint32_t checkedBrightnessMax = std::clamp<uint32_t>(ledOptions.brightnessMaximum, 0, 100);
     ledOptions.brightnessMaximum = int(((float)checkedBrightnessMax * 2.55f) +  + 0.5f); //+0.5 to cause it to round to nearest number
     ledOptions.brightnessMaximum = std::clamp<uint32_t>(ledOptions.brightnessMaximum, 0, 255);
+    ledOptions.caseBrightness = helperGetCaseBrightness(doc["caseBrightness"], ledOptions.caseBrightness);
 
     readDoc(ledOptions.pledType, doc, "pledType");
     if(ledOptions.pledType == PLEDType::PLED_TYPE_PWM)
@@ -1131,6 +1247,7 @@ std::string getLedOptions()
     uint32_t adjustedbrightnessMax = (uint32_t)(((float)ledOptions.brightnessMaximum / 2.55f) + 0.5f); //+0.5 to cause it to round to nearest number
     adjustedbrightnessMax = std::clamp<uint32_t>(adjustedbrightnessMax, 0, 100);
     writeDoc(doc, "brightnessMaximum", adjustedbrightnessMax);
+    writeDoc(doc, "caseBrightness", ledOptions.caseBrightness);
 
     writeDoc(doc, "pledType", ledOptions.pledType);
     writeDoc(doc, "pledPin1", ledOptions.pledPin1);
@@ -1233,7 +1350,7 @@ LightInputSource helperGetLightInputSource(JsonObject& light)
     return LightInputSource::LightInputSource_GPIO;
 }
 
-// Returns the number of lights read. lightClusterData must have space for FRAME_MAX entries
+// Returns the number of lights read. lightClusterData must have space for LIGHTS_MAX entries
 uint32_t helperGetLightsFromJsonArray(LightCluster* lightClusterData, JsonArray lightsList)
 {
     uint32_t lightCount = 0;
@@ -1249,7 +1366,7 @@ uint32_t helperGetLightsFromJsonArray(LightCluster* lightClusterData, JsonArray 
 
         lightCount++;
 
-        if(lightCount >= FRAME_MAX) //100 entries total
+        if(lightCount >= LIGHTS_MAX) //100 entries total
             break;
     }
     return lightCount;
@@ -1576,6 +1693,18 @@ void helperGetProfileFromJsonObject(AnimationProfile* Profile, JsonObject* JsonD
     }
 }
 
+void helperGetGridGradientFromJsonObject(GridGradientOptions& options, JsonObject data)
+{
+    options.colorA = data["colorA"] | options.colorA;
+    options.colorB = data["colorB"] | options.colorB;
+    options.colorC = data["colorC"] | options.colorC;
+    options.colorD = data["colorD"] | options.colorD;
+    options.preset = std::min<uint32_t>(data["preset"] | options.preset, 1);
+    options.caseMode = std::min<uint32_t>(data["caseMode"] | options.caseMode, 2);
+    options.caseLeverLinked = (data["caseLeverLinked"] | (options.caseLeverLinked ? 1 : 0)) != 0;
+    options.caseLeverPressColor = data["caseLeverPressColor"] | options.caseLeverPressColor;
+}
+
 // Fix issue here
 std::string setAnimationButtonTestMode()
 {
@@ -1610,6 +1739,11 @@ std::string setAnimationButtonTestMode()
         for(unsigned int customColorsIndex = 0; customColorsIndex < customColorsList.size(); ++customColorsIndex) {
             AnimStation.SetTestCustomColor(customColorsIndex, customColorsList[customColorsIndex].as<uint32_t>());
         }
+
+        GridGradientOptions testGridGradient = animOptions.gridGradient;
+        helperGetGridGradientFromJsonObject(testGridGradient, testOptions["overrideGridGradient"]);
+        AnimStation.SetTestGridGradient(testGridGradient);
+        AnimStation.SetTestCaseBrightness(helperGetCaseBrightness(testOptions["overrideCaseBrightness"], ledOptions.caseBrightness));
     }
 
     AnimStation.SetTestMode(testMode, &testAnimProfile, overrideBrightness, overrideMaxBrightness);
@@ -1649,6 +1783,29 @@ std::string setAnimationButtonTestLights()
     return "{\"success\":true}";
 }
 
+// Light single LEDs by their place on the chain. "leds" holds one digit per LED, an index into "colors".
+// No LEDs ends the test
+std::string setLedTest()
+{
+    DynamicJsonDocument doc = get_post_data();
+    JsonArrayConst colors = doc["colors"];
+    const char* leds = doc["leds"] | "";
+    const uint32_t count = std::min<size_t>(strlen(leds), FRAME_MAX);
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const uint32_t index = leds[i] - '0';
+        LedTest::colors[i] = index < colors.size() ? colors[index].as<uint32_t>() : 0;
+    }
+
+    if (count == 0)
+        LedTest::stop();
+    else
+        LedTest::start(count, to_ms_since_boot(get_absolute_time()), doc["timeoutMs"] | 0u);
+
+    return "{\"success\":true}";
+}
+
 std::string clearAnimationButtonTestMode()
 {
     AnimationStation & AnimStation = AnimationStation::getInstance();
@@ -1680,6 +1837,7 @@ std::string setAnimationProtoOptions()
     for(unsigned int customColorsIndex = 0; customColorsIndex < options.customColors_count; ++customColorsIndex) {
         options.customColors[customColorsIndex] = customColorsList[customColorsIndex].as<uint32_t>();
     }
+    helperGetGridGradientFromJsonObject(options.gridGradient, AnimOptions["gridGradient"]);
 
     JsonArray profilesList = AnimOptions["profiles"];
     int profilesIndex = 0;
@@ -1714,6 +1872,16 @@ std::string getAnimationProtoOptions()
     {
         customColorsList.add(options.customColors[customColorsIndex]);
     }
+
+    JsonObject gridGradient = AnimOptions.createNestedObject("gridGradient");
+    gridGradient["colorA"] = options.gridGradient.colorA;
+    gridGradient["colorB"] = options.gridGradient.colorB;
+    gridGradient["colorC"] = options.gridGradient.colorC;
+    gridGradient["colorD"] = options.gridGradient.colorD;
+    gridGradient["preset"] = options.gridGradient.preset;
+    gridGradient["caseMode"] = options.gridGradient.caseMode;
+    gridGradient["caseLeverLinked"] = options.gridGradient.caseLeverLinked ? 1 : 0;
+    gridGradient["caseLeverPressColor"] = options.gridGradient.caseLeverPressColor;
 
     JsonArray profileList = AnimOptions.createNestedArray("profiles");
     for (int profilesIndex = 0; profilesIndex < MAX_ANIMATION_PROFILES; profilesIndex++)
@@ -2529,6 +2697,8 @@ std::string setAddonOptions()
     docToValue(analogOptions.outer_deadzone2, doc, "outer_deadzone2");
     docToValue(analogOptions.auto_calibrate, doc, "auto_calibrate");
     docToValue(analogOptions.auto_calibrate2, doc, "auto_calibrate2");
+    docToValue(analogOptions.led_noise_hold, doc, "led_noise_hold");
+    docToValue(analogOptions.led_noise_hold2, doc, "led_noise_hold2");
     docToValue(analogOptions.joystick_center_x, doc, "joystickCenterX");
     docToValue(analogOptions.joystick_center_y, doc, "joystickCenterY");
     docToValue(analogOptions.joystick_center_x2, doc, "joystickCenterX2");
@@ -3084,6 +3254,8 @@ std::string getAddonOptions()
     writeDoc(doc, "outer_deadzone2", analogOptions.outer_deadzone2);
     writeDoc(doc, "auto_calibrate", analogOptions.auto_calibrate);
     writeDoc(doc, "auto_calibrate2", analogOptions.auto_calibrate2);
+    writeDoc(doc, "led_noise_hold", analogOptions.led_noise_hold);
+    writeDoc(doc, "led_noise_hold2", analogOptions.led_noise_hold2);
     writeDoc(doc, "joystickCenterX", analogOptions.joystick_center_x);
     writeDoc(doc, "joystickCenterY", analogOptions.joystick_center_y);
     writeDoc(doc, "joystickCenterX2", analogOptions.joystick_center_x2);
@@ -3698,6 +3870,7 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setAnimationButtonTestState", setAnimationButtonTestState },
     { "/api/setAnimationButtonTestLights", setAnimationButtonTestLights },
     { "/api/clearAnimationButtonTestMode", clearAnimationButtonTestMode },
+    { "/api/setLedTest", setLedTest },
     { "/api/setAnimationProtoOptions", setAnimationProtoOptions },
     { "/api/getAnimationProtoOptions", getAnimationProtoOptions },
     { "/api/setLightsDataOptions", setLightsDataOptions },
@@ -3733,6 +3906,11 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setPS4Options", setPS4Options },
     { "/api/setWiiControls", setWiiControls },
     { "/api/setSplashImage", setSplashImage },
+    { "/api/setBootAnimationBegin", setBootAnimationBegin },
+    { "/api/setBootAnimationChunk", setBootAnimationChunk },
+    { "/api/setBootAnimationCommit", setBootAnimationCommit },
+    { "/api/setBootAnimationClear", setBootAnimationClear },
+    { "/api/getBootAnimations", getBootAnimations },
     { "/api/reboot", reboot },
     { "/api/getDisplayOptions", getDisplayOptions },
     { "/api/getGamepadOptions", getGamepadOptions },

@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 import WebApi from '../Services/WebApi';
-import { AnimationProfile, Light } from '../Store/useLedStore';
+import {
+	AnimationProfile,
+	GridGradientOptions,
+	Light,
+} from '../Store/useLedStore';
 
 const useLedsPreview = () => {
 	const activateLedsOnId = useCallback(
@@ -28,6 +32,8 @@ const useLedsPreview = () => {
 			bright: number,
 			maxBright: number,
 			customColors: number[],
+			gridGradient?: GridGradientOptions,
+			caseBrightness?: number,
 		) => {
 			WebApi.setAnimationButtonTestMode({
 				TestData: {
@@ -36,6 +42,8 @@ const useLedsPreview = () => {
 					overrideBrightness: bright,
 					overrideMaxBrightness: maxBright,
 					overrideCustomColors: customColors,
+					overrideGridGradient: gridGradient,
+					overrideCaseBrightness: caseBrightness,
 				},
 			});
 		},

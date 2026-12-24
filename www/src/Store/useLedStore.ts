@@ -48,7 +48,19 @@ export type Light = {
 	yCoord: number;
 };
 
+export type GridGradientOptions = {
+	colorA: number;
+	colorB: number;
+	colorC: number;
+	colorD: number;
+	preset: number;
+	caseMode: number;
+	caseLeverLinked: number;
+	caseLeverPressColor: number;
+};
+
 export type AnimationOptions = {
+	gridGradient?: GridGradientOptions;
 	brightness: number;
 	baseProfileIndex: number;
 	customColors: number[];
@@ -61,6 +73,7 @@ export type LedOptions = {
 	ledFormat: number;
 	turnOffWhenSuspended: number;
 	brightnessMaximum: number;
+	caseBrightness?: number;
 	pledType: number;
 	pledPin1: number;
 	pledPin2: number;

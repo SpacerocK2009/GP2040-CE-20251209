@@ -130,6 +130,7 @@ typedef struct
     bool ema_option;
     float ema_smoothing;
     float error_rate;
+    uint32_t led_noise_us;
     float in_deadzone;
     float out_deadzone;
     bool auto_calibration;
@@ -154,6 +155,8 @@ private:
         uint8_t stick;
         bool xAxis;
         Pin_t input;
+        uint16_t held;       // last value used, kept while an LED update disturbs the ADC
+        bool heldValid;
     };
 
     float normalizePin(uint16_t adc_value, uint32_t center, uint32_t minimum, uint32_t maximum);

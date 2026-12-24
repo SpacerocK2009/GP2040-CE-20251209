@@ -58,8 +58,8 @@ void Animation::UpdatePresses()
     {
       if(pressedPins[pressedPinIndex] == RGBLights->AllLights[lightIndex].InputKey)
       {
-        uint8_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-        uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+        uint16_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+        uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
         bool wasPressedOrFading = false;
         for(int ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
         {
@@ -108,8 +108,8 @@ void Animation::DecrementFadeCounters()
     //if not then we can safely decrement the timer
     if(!wasPressed)
     {
-      uint8_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+      uint16_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
       for(int ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         fadeTimes[ledIndex] -= updateTimeInMs;

@@ -10,6 +10,8 @@
 #include "playerleds.h"
 #include "gp2040.h"
 #include "addons/neopicoleds.h"
+#include "lednoise.h"
+#include "ledtest.h"
 #include "addons/pleds.h"
 #include "addons/turbo.h"
 #include "usbdriver.h"
@@ -271,6 +273,40 @@ void NeoPicoLEDAddon::setup() {
     nextRunTime = make_timeout_time_ms(0); // Reset timeout
 }
 
+void NeoPicoLEDAddon::showLEDs()
+{
+	const LEDFormat format = neopico.GetFormat();
+	LedNoise::begin(time_us_32(), neopico.GetNumPixels(), format == LED_FORMAT_GRBW || format == LED_FORMAT_RGBW);
+	neopico.Show();
+}
+
+// Shows the LED test instead of this frame, if one is running
+bool NeoPicoLEDAddon::showLEDTest()
+{
+	const uint32_t count = LedTest::count(to_ms_since_boot(get_absolute_time()));
+	if (count == 0 && ledTestCount == 0)
+		return false;
+
+	// The test can go past the end of the layout. LEDs keep their last color, so send every one it has lit
+	ledTestCount = std::max<uint16_t>(ledTestCount, count);
+	neopico.ChangeNumPixels(std::max(ledTestCount, ledCount));
+	for (uint32_t i = 0; i < FRAME_MAX; i++)
+	{
+		const uint32_t color = i < count ? LedTest::colors[i] : 0;
+		frame[i] = RGB((uint8_t)(color >> 16), (uint8_t)(color >> 8), (uint8_t)color).value(neopico.GetFormat(), LED_TEST_BRIGHTNESS);
+	}
+	neopico.SetFrame(frame);
+	showLEDs();
+
+	// Everything is dark now, so the next frame is back to normal
+	if (count == 0)
+	{
+		ledTestCount = 0;
+		neopico.ChangeNumPixels(ledCount);
+	}
+	return true;
+}
+
 void NeoPicoLEDAddon::process()
 {
 	AnimationStation & AnimStation = AnimationStation::getInstance();
@@ -284,7 +320,7 @@ void NeoPicoLEDAddon::process()
 
 		AnimStation.Clear();
 		neopico.Clear();
-		neopico.Show();
+		showLEDs();
 		//The preview sets its own custom colors
 		if(!AnimStation.IsTestModeActive())
 			AnimStation.InitSettings();
@@ -384,8 +420,11 @@ void NeoPicoLEDAddon::process()
 	HostLighting::getInstance().render(AnimStation, frame, neopico.GetFormat());
 
 	//Set led values out to the actual leds
-	neopico.SetFrame(frame);
-	neopico.Show();
+	if (!showLEDTest())
+	{
+		neopico.SetFrame(frame);
+		showLEDs();
+	}
 
 	//queue up next frame time
 	this->lastRunTime = get_absolute_time();
@@ -427,7 +466,7 @@ void NeoPicoLEDAddon::UpdatePlayerLEDs()
 						valueToApply = pledCol.value(neopico.GetFormat(), brightness);
 					}
 					
-					for(uint8_t index = RGBLights.AllLights[lightIndex].FirstLedIndex; index < (RGBLights.AllLights[lightIndex].FirstLedIndex + RGBLights.AllLights[lightIndex].LedsPerLight); ++index)
+					for(uint32_t index = RGBLights.AllLights[lightIndex].FirstLedIndex; index < (RGBLights.AllLights[lightIndex].FirstLedIndex + RGBLights.AllLights[lightIndex].LedsPerLight); ++index)
 					{
             		    frame[index] = valueToApply;
 					}
@@ -459,7 +498,7 @@ void NeoPicoLEDAddon::UpdateTurboLED()
 			{
 				if(RGBLights.AllLights[lightIndex].Type == LightType::LightType_Turbo)
 				{
-					for(uint8_t index = RGBLights.AllLights[lightIndex].FirstLedIndex; index < (RGBLights.AllLights[lightIndex].FirstLedIndex + RGBLights.AllLights[lightIndex].LedsPerLight); ++index)
+					for(uint32_t index = RGBLights.AllLights[lightIndex].FirstLedIndex; index < (RGBLights.AllLights[lightIndex].FirstLedIndex + RGBLights.AllLights[lightIndex].LedsPerLight); ++index)
 					{
 						RGB turboCol = AnimStation.StaticGetNonPressedColorForLight(&RGBLights, lightIndex);
             		    frame[index] = turboCol.value(neopico.GetFormat(), brightness);
@@ -484,7 +523,7 @@ void NeoPicoLEDAddon::generateLegacyIndividualLight(int firstLedIndex, int xCoor
 	firstLedIndex = firstLedIndex * ledsPerPixel;
 
     LEDOptions& options = Storage::getInstance().getLedOptions();
-	if(options.lightClusterData_count >= FRAME_MAX) //Max data array size (defined in config proto)
+	if(options.lightClusterData_count >= LIGHTS_MAX) //Max data array size (defined in config proto)
 		return;
 
 	const GpioMappings& pinMappings = Storage::getInstance().getGpioMappings();
@@ -948,7 +987,7 @@ GamepadHotkey NeoPicoLEDAddon::ProcessAnimationHotkeys(Gamepad *gamepad)
 
 void NeoPicoLEDAddon::handleSystemReboot(GPEvent* e) {
 	neopico.Clear();
-	neopico.Show();
+	showLEDs();
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////

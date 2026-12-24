@@ -161,10 +161,10 @@ void BurstColor::Animate(RGB (&frame)[FRAME_MAX])
         if(LightTypeIsForAnimation(RGBLights->AllLights[lightIndex].Type) == false)
             continue;
 
-        uint8_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
-        uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
+        uint16_t firstLightIndex = RGBLights->AllLights[lightIndex].FirstLedIndex;
+        uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[lightIndex].LedsPerLight;
 
-        for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+        for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
         {
             frame[ledIndex] = BlendColor(FullGrid[RGBLights->AllLights[lightIndex].Position.XPosition][RGBLights->AllLights[lightIndex].Position.YPosition].Color,
                         frame[ledIndex],

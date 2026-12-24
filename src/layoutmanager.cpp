@@ -136,6 +136,8 @@ std::string LayoutManager::getButtonLayoutName(ButtonLayout layout) {
             return "BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A";
             #endif
         }
+        case BUTTON_LAYOUT_BLOODLORD: return "BLOODLORD 鬼紅闘匣 (全画面)";
+        case BUTTON_LAYOUT_HAUTEPAD_X: return "HautePad X アナログ (全画面)";
         default: {
             #define ENUM_CASE(name, value) case name: return #name;
             switch (layout) {
@@ -315,6 +317,11 @@ LayoutManager::LayoutList LayoutManager::getLeftLayout(uint16_t index) {
             return drawBoardDefinedAlt7A();
         case BUTTON_LAYOUT_CUSTOM_DEFINED_A:
             return drawCustomDefinedA();
+        // Whole button screens made for one controller, on every board. The right layout is not used with them
+        case BUTTON_LAYOUT_BLOODLORD:
+            return {{GP_ELEMENT_BLOODLORD, {0, 0, 128, 64, 1, 1}}};
+        case BUTTON_LAYOUT_HAUTEPAD_X:
+            return {{GP_ELEMENT_HAUTEPAD, {0, 0, 128, 64, 1, 1}}};
         default:
             break;
     }

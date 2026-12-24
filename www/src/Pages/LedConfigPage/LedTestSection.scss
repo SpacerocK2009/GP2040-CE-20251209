@@ -1,0 +1,28 @@
+.led-chain {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr));
+	gap: 3px;
+
+	button {
+		border: 2px solid transparent;
+		border-radius: 4px;
+		padding: 2px 0;
+		font-size: 0.75rem;
+		color: #fff;
+
+		&.unused {
+			background: none;
+			border: 1px dashed var(--bs-secondary);
+			color: var(--bs-secondary-color);
+		}
+
+		&.overlap {
+			border: 2px solid var(--bs-danger);
+		}
+
+		&.selected {
+			// Not an outline: Bootstrap removes that from a button that was just clicked
+			box-shadow: 0 0 0 3px var(--bs-body-color);
+		}
+	}
+}

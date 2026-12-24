@@ -149,6 +149,9 @@ public:
 
   void ClearPressed();
 
+  //True if this non-pressed animation also draws the presses of a static color pressed effect
+  virtual bool HandlesStaticPresses() { return false; }
+
 protected:
 
   //notifies

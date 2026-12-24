@@ -2,6 +2,8 @@
 #define _SPLASHSCREEN_H_
 
 #include "GPGFX_UI_widgets.h"
+#include "BootAnimation.h"
+#include "BootAnimationStore.h"
 
 #define SPLASH_SCREEN_WIDTH 128
 #define SPLASH_SCREEN_HEIGHT 64
@@ -27,6 +29,15 @@ class SplashScreen : public GPScreen {
         bool configMode = false;
         bool showingText = false;
         bool onSecondStage = false;
+
+        // Boot animation for the current input mode, shown in place of the splash image
+        bool startAnimation();
+        void advanceAnimation(uint32_t elapsed);
+        const BootAnimation* animation = nullptr; // nullptr = the static image
+        LoadedBootAnimation loadedAnimation;
+        uint16_t frameIndex = 0;
+        uint32_t frameEndMs = 0; // elapsed ms at which the current frame ends
+        uint8_t frameImage[BOOT_ANIMATION_FRAME_BYTES];
 };
 
 #endif

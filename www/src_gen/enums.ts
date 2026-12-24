@@ -42,7 +42,9 @@ export enum ButtonLayout {
     BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A = 39,
     BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A = 40,
     BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A = 41,
-    BUTTON_LAYOUT_CUSTOM_DEFINED_A = 42
+    BUTTON_LAYOUT_CUSTOM_DEFINED_A = 42,
+    BUTTON_LAYOUT_BLOODLORD = 100,
+    BUTTON_LAYOUT_HAUTEPAD_X = 101
 }
 
 export enum ButtonLayoutRight {
@@ -497,7 +499,8 @@ export enum AnimationNonPressedEffects {
     EFFECT_CHASE_RANDOM = 16,
     EFFECT_JIGGLESTATIC = 17,
     EFFECT_JIGGLETWOSTATICS = 18,
-    EFFECT_RAIN = 19
+    EFFECT_RAIN = 19,
+    EFFECT_GRID_GRADIENT = 100
 }
 
 export enum AnimationPressedEffects {
@@ -607,7 +610,9 @@ export enum GPElement {
     GP_ELEMENT_LABEL = 6,
     GP_ELEMENT_SPRITE = 7,
     GP_ELEMENT_SHAPE = 8,
-    GP_ELEMENT_HE_BUTTON = 9
+    GP_ELEMENT_HE_BUTTON = 9,
+    GP_ELEMENT_BLOODLORD = 100,
+    GP_ELEMENT_HAUTEPAD = 101
 }
 
 export enum GPShape_Type {

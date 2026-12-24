@@ -4,6 +4,7 @@ export default {
 		'data-pin-label': 'Data GPIO Pin (-1 for disabled)',
 		'led-format-label': 'LED Format',
 		'led-brightness-maximum-label': 'Max Brightness',
+		'case-brightness-label': 'Case Light Brightness (relative to buttons)',
 		'turn-off-when-suspended': 'Turn Off When Suspended',
 	},
 	player: {
@@ -15,6 +16,44 @@ export default {
 		'pled-type-pwm': 'PWM',
 		'pled-type-rgb': 'RGB',
 		'pled-pin-label': 'PLED #{{pin}} GPIO Pin',
+	},
+	ledTest: {
+		'header-text': 'LED Test',
+		description:
+			'Lights LEDs on the controller to show which number is where. Nothing is saved by testing, and the test ends when you leave this page.',
+		'mode-off': 'Stop',
+		'mode-light': 'Selected light',
+		'mode-single': 'One LED',
+		'mode-ruler': 'Number ruler',
+		'help-off': 'The normal effects are shown.',
+		'help-light':
+			'Only the LEDs of the selected light are lit, in light blue. Click a number below to select a light.',
+		'help-single':
+			'Only one LED is lit. Use the buttons or click a number below to move.',
+		'help-ruler':
+			'Every 10th LED (0, 10, 20...) is red, every 5th is green and the others are dim white.',
+		'led-number': 'LED number',
+		failed: 'Could not reach the controller.',
+		'too-long': 'Some lights go past the last possible LED ({{max}} LEDs).',
+		overlap: 'More than one light uses these LEDs: {{list}}',
+		summary: 'LEDs: {{total}} (used: {{used}}, unused: {{unused}})',
+		current:
+			'Estimated maximum current: {{ma}} mA (all LEDs white at maximum brightness)',
+		'current-over':
+			'This is over the 500 mA of a normal USB port. Effects usually need much less.',
+		unused: 'Unused',
+		previous: 'Previous light',
+		next: 'Next light',
+		'light-leds': 'LEDs {{first}} to {{last}}',
+		'shift-back': 'Move back by 1',
+		'shift-forward': 'Move forward by 1',
+		'shift-help':
+			'Moves the selected light and every light after it, for skipping LEDs. Press Save to keep it.',
+		'name-case': 'Case {{id}}',
+		'name-player': 'Player {{player}}',
+		'name-turbo': 'Turbo',
+		'name-sensor': 'Hall effect sensor {{id}}',
+		'name-pin': 'Pin {{id}} ({{action}})',
 	},
 	lightCoordsSection: {
 		description:
@@ -123,6 +162,25 @@ export default {
 		'rain-speed-medium': 'Medium',
 		'rain-speed-high': 'High',
 	},
+	gridGradient: {
+		header: 'Grid Gradient',
+		description:
+			'Four colors that flow over the buttons and the case. Shared by every profile. The speed is the animation speed above; the pressed colors are the pressed colors of each button.',
+		colorA: 'Color A',
+		colorB: 'Color B',
+		colorC: 'Color C',
+		colorD: 'Color D',
+		preset: 'Layout',
+		'preset-0': 'A: buttons only (the lever keeps its idle color)',
+		'preset-1': 'B: lever and buttons',
+		caseMode: 'Case lights',
+		'case-0': 'Case colors of the profile',
+		'case-1': 'Gradient',
+		'case-2': 'Gradient (reversed)',
+		caseLeverLinked:
+			'Link case lights 0-3 to the lever (0 up, 1 down, 2 left, 3 right)',
+		caseLeverPressColor: 'Case color while the lever is held',
+	},
 	animations: {
 		NONPRESSED_EFFECT_STATIC_COLOR: 'Static Color',
 		NONPRESSED_EFFECT_RAINBOW_SYNCED: 'Rainbow Synced',
@@ -144,6 +202,7 @@ export default {
 		NONPRESSED_EFFECT_JIGGLESTATIC: 'Jiggle Static',
 		NONPRESSED_EFFECT_JIGGLETWOSTATIC: 'Jiggle Two Static',
 		NONPRESSED_EFFECT_RAIN: 'Rain/Matrix',
+		NONPRESSED_EFFECT_GRID_GRADIENT: 'Grid Gradient',
 
 		PRESSED_EFFECT_STATIC_COLOR: 'Static Color',
 		PRESSED_EFFECT_RANDOM: 'Random',

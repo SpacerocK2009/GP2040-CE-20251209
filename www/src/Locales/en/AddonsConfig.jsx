@@ -60,6 +60,7 @@ export default {
 	'analog-calibration-auto-mode-instruction':
 		'System will automatically read stick {{stick}} center value on startup. For manual calibration, please uncheck "Auto Calibration" first.',
 	'analog-smoothing': 'Analog Smoothing',
+	'led-noise-hold': 'LED Noise Hold (ms, 0 = off)',
 	'smoothing-factor': 'Smoothing Strength (0–10)',
 	'analog-error-label': 'Error Rate',
 	'turbo-header-text': 'Turbo',

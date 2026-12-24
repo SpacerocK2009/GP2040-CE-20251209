@@ -1443,6 +1443,7 @@ effect is an `AnimationPressedEffects` value.
 | 16 | Chase: random |
 | 17-18 | Jiggle: one colour, two colours |
 | 19 | Rain |
+| 100 | Grid gradient (custom build) |
 
 | Pressed effect | Animation |
 |---|---|
@@ -1680,7 +1681,7 @@ Each report is 64 bytes, and every byte not shown is zero.
     reply    82 42 00                 its reply: sequence 0x42, status 0
              08 00 00 01 00           [3..7]   page 8, start 0, total 1
              01 28 07 00              [8..11]  1 record, stride 40, groups 0-2
-             10 00 64 00 28 00        [12..17] LED extent 16, limit 100, 40 Hz
+             10 00 00 01 28 00        [12..17] LED extent 16, limit 256, 40 Hz
              00 00                    [18..19] GRB, no white channel
              63 0a 0a                 [20..22] brightness maximum 99,
                                                10 steps; 10 speed steps
@@ -1815,7 +1816,7 @@ yet seen the change, and its next frame is refused:
   the reply flag and `0x80` the event marker.
 - An unknown command (0x01-0x7F) returns status `1` and an unknown page status
   `2`. `HELLO`'s bitmaps say in advance which exist, so no host needs to probe.
-- The addressable LED limit (Summary `+2..3`, 100 today) follows the render
+- The addressable LED limit (Summary `+2..3`, 256 here) follows the render
   pipeline, so raising it needs no protocol change.
 
 ## Performance

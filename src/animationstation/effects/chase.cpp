@@ -139,10 +139,10 @@ void Chase::OrderLights()
 
   if(ChaseTypeInUse == ChaseTypes::CHASETYPES_INDEX || ChaseTypeInUse == ChaseTypes::CHASETYPES_INDEX_PINGPONG)
   {
-    unsigned int sortedLights[FRAME_MAX];
+    unsigned int sortedLights[LIGHTS_MAX];
     unsigned int lightsFound = 0;
 
-    for(unsigned int lightIndex = 0; lightIndex < RGBLights->AllLights.size() && lightIndex < FRAME_MAX; ++lightIndex)
+    for(unsigned int lightIndex = 0; lightIndex < RGBLights->AllLights.size() && lightIndex < LIGHTS_MAX; ++lightIndex)
     {
       if(LightTypeIsForAnimation(RGBLights->AllLights[lightIndex].Type))
       {
@@ -193,10 +193,10 @@ void Chase::OrderLights()
   {
     float midX = MinXCoord + (MaxXCoord - MinXCoord) / 2;
     float midY = MinYCoord + (MaxYCoord - MinYCoord) / 2;
-    float angleResult[FRAME_MAX];
-    float resultIndex[FRAME_MAX];
+    float angleResult[LIGHTS_MAX];
+    float resultIndex[LIGHTS_MAX];
     unsigned int lightsFound = 0;
-    for(unsigned int lightIndex = 0; lightIndex < RGBLights->AllLights.size() && lightIndex < FRAME_MAX; ++lightIndex)
+    for(unsigned int lightIndex = 0; lightIndex < RGBLights->AllLights.size() && lightIndex < LIGHTS_MAX; ++lightIndex)
     {
       if(LightTypeIsForAnimation(RGBLights->AllLights[lightIndex].Type) == false)
         continue;
@@ -295,9 +295,9 @@ void Chase::Animate(RGB (&frame)[FRAME_MAX])
   //Blend the lights
   for(unsigned int lightIndex = 0; lightIndex < OrderedLights.size(); ++lightIndex)
   {
-      uint8_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
-      for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+      uint16_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
+      for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         frame[ledIndex] = BlendColor(GetNonPressedColorForLight(OrderedLights[lightIndex]),
                                       RGBLights->AllLights[OrderedLights[lightIndex]].Type == LightType::LightType_ActionButton ? chaseCol : caseChaseCol, 
@@ -328,9 +328,9 @@ void Chase::AssignThisFrameValues()
         currentLightReverseAdjusted = (OrderedLights.size()-1) - CurrentLight;
       } 
 
-      uint8_t firstLightIndex = RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].LedsPerLight;
-      for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+      uint16_t firstLightIndex = RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].LedsPerLight;
+      for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         ChaseBlendValues[ledIndex] = 1.0f;
       }      
@@ -346,9 +346,9 @@ void Chase::AssignThisFrameValues()
       {
         if(RGBLights->AllLights[OrderedLights[lightIndex]].Position.XPosition == currentLightReverseAdjusted)
         {
-          uint8_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
-          uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
-          for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+          uint16_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
+          uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
+          for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
           {
             ChaseBlendValues[ledIndex] = 1.0f;
           }      
@@ -366,9 +366,9 @@ void Chase::AssignThisFrameValues()
       {
         if(RGBLights->AllLights[OrderedLights[lightIndex]].Position.YPosition == currentLightReverseAdjusted)
         {
-          uint8_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
-          uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
-          for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+          uint16_t firstLightIndex = RGBLights->AllLights[OrderedLights[lightIndex]].FirstLedIndex;
+          uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[lightIndex]].LedsPerLight;
+          for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
           {
             ChaseBlendValues[ledIndex] = 1.0f;
           }      
@@ -382,9 +382,9 @@ void Chase::AssignThisFrameValues()
       //Fall through (no break)
     case SingleChaseTypes::SINGLECHASETYPES_CIRCLE_CLOCKWISE:
     {
-      uint8_t firstLightIndex = RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].FirstLedIndex;
-      uint8_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].LedsPerLight;
-      for(uint8_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
+      uint16_t firstLightIndex = RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].FirstLedIndex;
+      uint16_t lastLightIndex = firstLightIndex + RGBLights->AllLights[OrderedLights[currentLightReverseAdjusted]].LedsPerLight;
+      for(uint16_t ledIndex = firstLightIndex; ledIndex < lastLightIndex; ++ledIndex)
       {
         ChaseBlendValues[ledIndex] = 1.0f;
       }      

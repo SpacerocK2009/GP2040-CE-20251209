@@ -155,7 +155,7 @@ public:
     AllLights = InLights;
   }
 
-  inline uint8_t GetLedCount() const
+  inline uint16_t GetLedCount() const
   {
     int highestLedSoFar = 0;
     for(const Light& thisLight : AllLights )
